@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EDW → Data Mart — Design Principles & Best Practice</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: 'Sora', sans-serif; background: #f9f8f5; color: #1c1c1e; margin: 0; }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+
+  body::before {
+    content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
+    background-image: radial-gradient(circle, rgba(0,0,0,.03) 1.5px, transparent 1.5px);
+    background-size: 24px 24px;
+  }
+  .rel { position:relative; z-index:1; }
+
+  @keyframes fadeUp { from{opacity:0;transform:translateY(16px)} to{opacity:1;transform:translateY(0)} }
+  .anim { opacity:0; animation:fadeUp .5s ease forwards; }
+
+  /* layer zone */
+  .raw-zone     { background:#fefce8; border:1.5px solid #fde047; }
+  .stage-zone   { background:#eff6ff; border:1.5px solid #93c5fd; }
+  .int-zone     { background:#f0fdf4; border:1.5px solid #86efac; }
+  .mart-zone    { background:#fdf4ff; border:1.5px solid #d8b4fe; }
+  .serving-zone { background:#fff7ed; border:1.5px solid #fdba74; }
+
+  /* schema box */
+  .sbox { border-radius:8px; padding:6px 12px; font-size:11px; font-weight:500; text-align:center; border:1.5px solid; }
+  .fact { background:#fef9c3; border-color:#fbbf24; color:#92400e; }
+  .dim  { background:#dbeafe; border-color:#60a5fa; color:#1e3a5f; }
+  .conf { background:#dcfce7; border-color:#4ade80; color:#14532d; }
+
+  /* materialization badge */
+  .mat-view   { background:#dbeafe; color:#1e40af; border:1px solid #93c5fd; }
+  .mat-table  { background:#dcfce7; color:#166534; border:1px solid #86efac; }
+  .mat-incr   { background:#fef3c7; color:#92400e; border:1px solid #fcd34d; }
+  .mat-mv     { background:#f3e8ff; color:#6b21a8; border:1px solid #c084fc; }
+
+  .sdiv {
+    display:flex; align-items:center; gap:10px;
+    font-family:'JetBrains Mono',monospace; font-size:9px;
+    letter-spacing:.12em; text-transform:uppercase; color:#9ca3af; margin-bottom:14px;
+  }
+  .sdiv::after { content:''; flex:1; height:.5px; background:#e5e2dc; }
+
+  .pro { background:#dcfce7; color:#166534; border:1px solid #bbf7d0; }
+  .con { background:#fee2e2; color:#991b1b; border:1px solid #fecaca; }
+  .warn-box { background:#fffbeb; border:1.5px solid #fcd34d; border-radius:12px; }
+
+  .code-block {
+    font-family:'JetBrains Mono',monospace; font-size:10px; line-height:1.7;
+    background:#1e1e2e; color:#cdd6f4; border-radius:10px;
+    padding:14px 16px; overflow-x:auto;
+  }
+  .kw  { color:#cba6f7; } /* purple - keywords */
+  .fn  { color:#89b4fa; } /* blue - functions */
+  .str { color:#a6e3a1; } /* green - strings */
+  .cm  { color:#585b70; } /* comment */
+  .nb  { color:#fab387; } /* number/orange */
+  .col { color:#f38ba8; } /* column - red */
+  .ref { color:#94e2d5; } /* ref - teal */
+
+  .card { background:#fff; border:1px solid #e8e4de; border-radius:16px; }
+  .rule-num { width:22px; height:22px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:500; flex-shrink:0; }
+</style>
+</head>
+<body class="min-h-screen py-10 px-5">
+<div id="kb-nav" style="position:sticky;top:0;z-index:999;background:rgba(11,14,22,.94);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.07);padding:9px 16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+  <a href="index.html" id="n0" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.35);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.1)">&#8592; Home</a>
+  <a href="01-lifecycle-overview.html" id="n1" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(96,165,250,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(59,130,246,.2)">01 Overview</a>
+  <a href="02-lifecycle-deep.html" id="n2" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(52,211,153,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(16,185,129,.2)">02 Deep Dive</a>
+  <a href="03-toolstack.html" id="n3" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(251,191,36,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(245,158,11,.2)">03 Toolstack</a>
+  <a href="04-dw-theory.html" id="n4" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(167,139,250,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(139,92,246,.2)">04 Theory</a>
+  <a href="05-dw-architectures.html" id="n5" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(251,113,133,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(244,63,94,.2)">05 Architectures</a>
+  <a href="06-edw-datamart.html" id="n6" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(251,146,60,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(251,146,60,.2)">06 EDW&rarr;Mart</a>
+</div>
+
+<div class="rel max-w-6xl mx-auto">
+
+<!-- ══════════ HEADER ══════════ -->
+<div class="text-center mb-12 anim" style="animation-delay:.0s">
+  <div class="inline-flex items-center gap-2 bg-white border border-stone-200 rounded-full px-4 py-1.5 mb-5 shadow-sm">
+    <svg class="w-3 h-3 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5"/></svg>
+    <span class="mono text-stone-500 text-[10px] tracking-widest">EDW → DATA MART · DESIGN PRINCIPLES · BEST PRACTICE 2026</span>
+  </div>
+  <h1 class="text-[34px] font-semibold text-stone-900 mb-3 leading-tight tracking-tight">
+    สร้าง EDW กลางก่อน<br>
+    <span class="text-indigo-600">แล้ว Derive Data Mart อย่างไรให้ถูกต้อง</span>
+  </h1>
+  <p class="text-stone-500 text-[13px] max-w-xl mx-auto leading-relaxed">
+    ครอบคลุม: Architecture layers · Materialization strategy<br>
+    View vs Table · Star Schema design · dbt best practice · E-commerce use cases
+  </p>
+</div>
+
+<!-- ══════════ THE BIG ARCHITECTURE FLOW ══════════ -->
+<div class="mb-10 anim" style="animation-delay:.04s">
+  <div class="sdiv">
+    <svg class="w-3 h-3 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+    Architecture Flow — จาก Source สู่ Mart ทีละชั้น
+  </div>
+
+  <div class="card p-5 shadow-sm overflow-x-auto">
+
+    <!-- 5-zone pipeline -->
+    <div class="flex gap-3 min-w-[900px]">
+
+      <!-- ZONE 1: RAW -->
+      <div class="raw-zone rounded-xl p-3 flex-1 min-w-[140px]">
+        <div class="mono text-[9px] text-yellow-700 tracking-widest mb-2 font-medium">ZONE 1 · RAW</div>
+        <div class="sbox bg-yellow-100 border-yellow-400 text-yellow-800 mb-2 text-[10px]">Source Tables<br>(OLTP/APIs)</div>
+        <div class="text-[10px] text-stone-500 leading-relaxed">ข้อมูลดิบจาก ERP, CRM, Marketplace — ไม่แตะ ไม่แก้</div>
+        <div class="mt-2 mono text-[9px] bg-yellow-100 rounded px-2 py-1 text-yellow-700">raw.orders<br>raw.customers<br>raw.products</div>
+      </div>
+
+      <!-- ARROW -->
+      <div class="flex flex-col items-center justify-center min-w-[32px]">
+        <svg class="w-5 h-5 text-stone-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+        <div class="mono text-[8px] text-stone-400 mt-1 text-center">1:1 map</div>
+      </div>
+
+      <!-- ZONE 2: STAGING -->
+      <div class="stage-zone rounded-xl p-3 flex-1 min-w-[160px]">
+        <div class="mono text-[9px] text-blue-700 tracking-widest mb-2 font-medium">ZONE 2 · STAGING</div>
+        <div class="sbox bg-blue-100 border-blue-400 text-blue-800 mb-2 text-[10px]">stg_ models<br>(Atomic building blocks)</div>
+        <div class="text-[10px] text-stone-500 leading-relaxed mb-2">clean + rename + cast type — ไม่มี business logic ไม่มี join ข้าม domain</div>
+        <div class="mat-view inline-block mono text-[8px] px-2 py-0.5 rounded-full">materialized: VIEW</div>
+        <div class="mono text-[9px] bg-blue-50 rounded px-2 py-1 text-blue-600 mt-2">stg_orders<br>stg_customers<br>stg_products</div>
+      </div>
+
+      <!-- ARROW -->
+      <div class="flex flex-col items-center justify-center min-w-[32px]">
+        <svg class="w-5 h-5 text-stone-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+        <div class="mono text-[8px] text-stone-400 mt-1 text-center">joins</div>
+      </div>
+
+      <!-- ZONE 3: INTERMEDIATE -->
+      <div class="int-zone rounded-xl p-3 flex-1 min-w-[170px]">
+        <div class="mono text-[9px] text-green-700 tracking-widest mb-2 font-medium">ZONE 3 · INTERMEDIATE / EDW CORE</div>
+        <div class="sbox bg-green-100 border-green-400 text-green-800 mb-2 text-[10px]">int_ models<br>(Business logic)</div>
+        <div class="text-[10px] text-stone-500 leading-relaxed mb-2">join stg_, apply business rules, calculate derived fields — reusable โดย mart หลายตัว</div>
+        <div class="mat-view inline-block mono text-[8px] px-2 py-0.5 rounded-full">VIEW หรือ EPHEMERAL</div>
+        <div class="mono text-[9px] bg-green-50 rounded px-2 py-1 text-green-600 mt-2">int_order_items_enriched<br>int_customer_ltv<br>int_margin_calc</div>
+      </div>
+
+      <!-- ARROW -->
+      <div class="flex flex-col items-center justify-center min-w-[32px]">
+        <svg class="w-5 h-5 text-stone-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+        <div class="mono text-[8px] text-stone-400 mt-1 text-center">derive</div>
+      </div>
+
+      <!-- ZONE 4: MART -->
+      <div class="mart-zone rounded-xl p-3 flex-1 min-w-[170px]">
+        <div class="mono text-[9px] text-purple-700 tracking-widest mb-2 font-medium">ZONE 4 · DATA MARTS</div>
+        <div class="sbox bg-purple-100 border-purple-400 text-purple-800 mb-2 text-[10px]">fct_ / dim_ models<br>(Star Schema)</div>
+        <div class="text-[10px] text-stone-500 leading-relaxed mb-2">business-facing, optimized สำหรับ BI tools — Fact + Dimension star schema</div>
+        <div class="mat-table inline-block mono text-[8px] px-2 py-0.5 rounded-full">materialized: TABLE</div>
+        <div class="mono text-[9px] bg-purple-50 rounded px-2 py-1 text-purple-600 mt-2">fct_orders<br>dim_customers<br>dim_products</div>
+      </div>
+
+      <!-- ARROW -->
+      <div class="flex flex-col items-center justify-center min-w-[32px]">
+        <svg class="w-5 h-5 text-stone-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+        <div class="mono text-[8px] text-stone-400 mt-1 text-center">serve</div>
+      </div>
+
+      <!-- ZONE 5: SERVING -->
+      <div class="serving-zone rounded-xl p-3 flex-1 min-w-[140px]">
+        <div class="mono text-[9px] text-orange-700 tracking-widest mb-2 font-medium">ZONE 5 · SERVING</div>
+        <div class="sbox bg-orange-100 border-orange-400 text-orange-800 mb-2 text-[10px]">BI / API / ML</div>
+        <div class="text-[10px] text-stone-500 leading-relaxed mb-2">Looker, Metabase, FastAPI, Feature Store — end users consume ที่นี่</div>
+        <div class="mat-mv inline-block mono text-[8px] px-2 py-0.5 rounded-full">Materialized View (agg)</div>
+        <div class="mono text-[9px] bg-orange-50 rounded px-2 py-1 text-orange-600 mt-2">Revenue dashboard<br>CS order API<br>ML feature store</div>
+      </div>
+
+    </div>
+
+    <!-- Key principle bar -->
+    <div class="mt-4 flex gap-3 flex-wrap">
+      <div class="flex items-center gap-2 bg-stone-50 border border-stone-200 rounded-lg px-3 py-2">
+        <div class="w-2 h-2 rounded-full bg-blue-400 flex-shrink-0"></div>
+        <span class="text-[11px] text-stone-600"><strong class="font-medium">Staging = VIEW</strong> — fresh ตลอด, ไม่เปลือง storage</span>
+      </div>
+      <div class="flex items-center gap-2 bg-stone-50 border border-stone-200 rounded-lg px-3 py-2">
+        <div class="w-2 h-2 rounded-full bg-green-400 flex-shrink-0"></div>
+        <span class="text-[11px] text-stone-600"><strong class="font-medium">Intermediate = VIEW / EPHEMERAL</strong> — reusable logic, ไม่ต้องเห็นใน BI</span>
+      </div>
+      <div class="flex items-center gap-2 bg-stone-50 border border-stone-200 rounded-lg px-3 py-2">
+        <div class="w-2 h-2 rounded-full bg-purple-400 flex-shrink-0"></div>
+        <span class="text-[11px] text-stone-600"><strong class="font-medium">Mart = TABLE</strong> — query เร็ว, business user เข้าถึงตรง</span>
+      </div>
+      <div class="flex items-center gap-2 bg-stone-50 border border-stone-200 rounded-lg px-3 py-2">
+        <div class="w-2 h-2 rounded-full bg-orange-400 flex-shrink-0"></div>
+        <span class="text-[11px] text-stone-600"><strong class="font-medium">Aggregation = MATERIALIZED VIEW</strong> — pre-compute summary ที่ใช้บ่อย</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ MATERIALIZATION DECISION GUIDE ══════════ -->
+<div class="mb-10 anim" style="animation-delay:.07s">
+  <div class="sdiv">
+    <svg class="w-3 h-3 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z"/></svg>
+    View vs Table vs Materialized View — เลือกเมื่อไหร่?
+  </div>
+
+  <div class="grid grid-cols-4 gap-3">
+
+    <!-- VIEW -->
+    <div class="card p-4 shadow-sm border-t-4 border-blue-400">
+      <div class="flex items-center gap-2 mb-3">
+        <div class="w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center flex-shrink-0">
+          <svg class="w-4 h-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        </div>
+        <div>
+          <div class="mono text-[9px] text-blue-500 tracking-wider">LOGICAL</div>
+          <div class="text-[13px] font-semibold text-stone-800">VIEW</div>
+        </div>
+      </div>
+      <div class="mono text-[9px] text-stone-400 tracking-wider mb-2">ลักษณะ</div>
+      <div class="space-y-1.5 mb-3">
+        <div class="flex items-start gap-1.5 text-[11px] text-stone-600"><span class="text-blue-400 flex-shrink-0">·</span> SQL query ที่ถูก save ไว้ ไม่เก็บข้อมูลจริง</div>
+        <div class="flex items-start gap-1.5 text-[11px] text-stone-600"><span class="text-blue-400 flex-shrink-0">·</span> ทุกครั้งที่ query จะ re-execute SQL ใหม่</div>
+        <div class="flex items-start gap-1.5 text-[11px] text-stone-600"><span class="text-blue-400 flex-shrink-0">·</span> ข้อมูลสด ทันเวลาเสมอ</div>
+        <div class="flex items-start gap-1.5 text-[11px] text-stone-600"><span class="text-blue-400 flex-shrink-0">·</span> ไม่มี cost storage</div>
+      </div>
+      <div class="mono text-[9px] text-emerald-600 tracking-wider mb-1.5">ใช้เมื่อ</div>
+      <div class="space-y-1 mb-3">
+        <span class="pro inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Staging layer</span>
+        <span class="pro inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Intermediate models</span>
+        <span class="pro inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Query ไม่บ่อย</span>
+        <span class="pro inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Data freshness สำคัญ</span>
+      </div>
+      <div class="mono text-[9px] text-red-600 tracking-wider mb-1.5">ไม่ใช้เมื่อ</div>
+      <div>
+        <span class="con inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Query บ่อยและ complex</span>
+        <span class="con inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">BI tool เข้าถึงตรง</span>
+        <span class="con inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Data volume ใหญ่</span>
+      </div>
+    </div>
+
+    <!-- TABLE -->
+    <div class="card p-4 shadow-sm border-t-4 border-green-400">
+      <div class="flex items-center gap-2 mb-3">
+        <div class="w-8 h-8 rounded-lg bg-green-50 border border-green-200 flex items-center justify-center flex-shrink-0">
+          <svg class="w-4 h-4 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0112 18.375m9.75-12.75c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125m19.5 0v1.5c0 .621-.504 1.125-1.125 1.125M2.25 5.625v1.5c0 .621.504 1.125 1.125 1.125m0 0h17.25m-17.25 0h7.5c.621 0 1.125.504 1.125 1.125M3.375 8.25c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125m17.25-3.75h-7.5c-.621 0-1.125.504-1.125 1.125m8.625-1.125c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125"/></svg>
+        </div>
+        <div>
+          <div class="mono text-[9px] text-green-500 tracking-wider">PHYSICAL</div>
+          <div class="text-[13px] font-semibold text-stone-800">TABLE (full refresh)</div>
+        </div>
+      </div>
+      <div class="mono text-[9px] text-stone-400 tracking-wider mb-2">ลักษณะ</div>
+      <div class="space-y-1.5 mb-3">
+        <div class="flex items-start gap-1.5 text-[11px] text-stone-600"><span class="text-green-400 flex-shrink-0">·</span> เก็บข้อมูลจริงใน storage ทุกครั้งที่ run</div>
+        <div class="flex items-start gap-1.5 text-[11px] text-stone-600"><span class="text-green-400 flex-shrink-0">·</span> DROP + CREATE ทุกครั้ง — ข้อมูลสดแน่นอน</div>
+        <div class="flex items-start gap-1.5 text-[11px] text-stone-600"><span class="text-green-400 flex-shrink-0">·</span> Query เร็วมาก — ไม่ต้อง compute ตอน query</div>
+        <div class="flex items-start gap-1.5 text-[11px] text-stone-600"><span class="text-green-400 flex-shrink-0">·</span> เหมาะกับ Mart ที่ run daily/hourly</div>
+      </div>
+      <div class="mono text-[9px] text-emerald-600 tracking-wider mb-1.5">ใช้เมื่อ</div>
+      <div class="space-y-1 mb-3">
+        <span class="pro inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Fact tables</span>
+        <span class="pro inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Dimension tables</span>
+        <span class="pro inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">BI tool access โดยตรง</span>
+        <span class="pro inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Dataset ขนาดไม่ใหญ่เกิน</span>
+      </div>
+      <div class="mono text-[9px] text-red-600 tracking-wider mb-1.5">ไม่ใช้เมื่อ</div>
+      <div>
+        <span class="con inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Data ใหญ่มาก &gt;100M rows</span>
+        <span class="con inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Full refresh แพงเกินไป</span>
+      </div>
+    </div>
+
+    <!-- INCREMENTAL TABLE -->
+    <div class="card p-4 shadow-sm border-t-4 border-amber-400">
+      <div class="flex items-center gap-2 mb-3">
+        <div class="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center flex-shrink-0">
+          <svg class="w-4 h-4 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        </div>
+        <div>
+          <div class="mono text-[9px] text-amber-500 tracking-wider">APPEND-ONLY</div>
+          <div class="text-[13px] font-semibold text-stone-800">INCREMENTAL TABLE</div>
+        </div>
+      </div>
+      <div class="mono text-[9px] text-stone-400 tracking-wider mb-2">ลักษณะ</div>
+      <div class="space-y-1.5 mb-3">
+        <div class="flex items-start gap-1.5 text-[11px] text-stone-600"><span class="text-amber-400 flex-shrink-0">·</span> เพิ่มแค่ row ใหม่/เปลี่ยน ไม่ rebuild ทั้งหมด</div>
+        <div class="flex items-start gap-1.5 text-[11px] text-stone-600"><span class="text-amber-400 flex-shrink-0">·</span> ประหยัด compute อย่างมากสำหรับ big tables</div>
+        <div class="flex items-start gap-1.5 text-[11px] text-stone-600"><span class="text-amber-400 flex-shrink-0">·</span> ใช้ unique_key เพื่อ MERGE หรือ INSERT</div>
+        <div class="flex items-start gap-1.5 text-[11px] text-stone-600"><span class="text-amber-400 flex-shrink-0">·</span> ต้องกำหนด is_incremental() condition</div>
+      </div>
+      <div class="mono text-[9px] text-emerald-600 tracking-wider mb-1.5">ใช้เมื่อ</div>
+      <div class="space-y-1 mb-3">
+        <span class="pro inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Fact table ขนาดใหญ่</span>
+        <span class="pro inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">&gt;10M rows/day</span>
+        <span class="pro inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Event/Log tables</span>
+        <span class="pro inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">ต้องการ low compute cost</span>
+      </div>
+      <div class="mono text-[9px] text-red-600 tracking-wider mb-1.5">ต้องระวัง</div>
+      <div>
+        <span class="con inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Late-arriving data ทำให้พลาดได้</span>
+        <span class="con inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Backfill ซับซ้อน</span>
+      </div>
+    </div>
+
+    <!-- MATERIALIZED VIEW -->
+    <div class="card p-4 shadow-sm border-t-4 border-purple-400">
+      <div class="flex items-center gap-2 mb-3">
+        <div class="w-8 h-8 rounded-lg bg-purple-50 border border-purple-200 flex items-center justify-center flex-shrink-0">
+          <svg class="w-4 h-4 text-purple-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 006 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0118 16.5h-2.25m-7.5 0h7.5m-7.5 0l-1 3m8.5-3l1 3m0 0l.5 1.5m-.5-1.5h-9.5m0 0l-.5 1.5M12 12.75h.008v.008H12v-.008zm0 0V8.25"/></svg>
+        </div>
+        <div>
+          <div class="mono text-[9px] text-purple-500 tracking-wider">PRE-COMPUTED</div>
+          <div class="text-[13px] font-semibold text-stone-800">MATERIALIZED VIEW</div>
+        </div>
+      </div>
+      <div class="mono text-[9px] text-stone-400 tracking-wider mb-2">ลักษณะ</div>
+      <div class="space-y-1.5 mb-3">
+        <div class="flex items-start gap-1.5 text-[11px] text-stone-600"><span class="text-purple-400 flex-shrink-0">·</span> pre-compute JOIN + aggregation เก็บเป็น physical</div>
+        <div class="flex items-start gap-1.5 text-[11px] text-stone-600"><span class="text-purple-400 flex-shrink-0">·</span> auto-refresh ตาม schedule หรือ on-demand</div>
+        <div class="flex items-start gap-1.5 text-[11px] text-stone-600"><span class="text-purple-400 flex-shrink-0">·</span> query เร็วมาก เหมือน table ไม่ใช่ view</div>
+        <div class="flex items-start gap-1.5 text-[11px] text-stone-600"><span class="text-purple-400 flex-shrink-0">·</span> BigQuery/Snowflake รองรับ native</div>
+      </div>
+      <div class="mono text-[9px] text-emerald-600 tracking-wider mb-1.5">ใช้เมื่อ</div>
+      <div class="space-y-1 mb-3">
+        <span class="pro inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Monthly/weekly summary</span>
+        <span class="pro inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Dashboard aggregate</span>
+        <span class="pro inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Query ซ้ำๆ บ่อยมาก</span>
+        <span class="pro inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Complex JOIN heavy</span>
+      </div>
+      <div class="mono text-[9px] text-red-600 tracking-wider mb-1.5">ต้องระวัง</div>
+      <div>
+        <span class="con inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Staleness ถ้า refresh ช้า</span>
+        <span class="con inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">ไม่ใช่ทุก engine รองรับ</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════ STAR SCHEMA DESIGN PRINCIPLES ══════════ -->
+<div class="mb-10 anim" style="animation-delay:.10s">
+  <div class="sdiv">
+    <svg class="w-3 h-3 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.562.562 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/></svg>
+    Star Schema Design — หลักการออกแบบ Fact &amp; Dimension
+  </div>
+
+  <div class="grid grid-cols-2 gap-4">
+
+    <!-- FACT TABLE DESIGN -->
+    <div class="card p-5 shadow-sm">
+      <div class="flex items-center gap-2 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-yellow-50 border border-yellow-200 flex items-center justify-center flex-shrink-0">
+          <svg class="w-4 h-4 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/></svg>
+        </div>
+        <div>
+          <div class="text-[14px] font-semibold text-stone-800">Fact Table — หลักการออกแบบ</div>
+          <div class="text-[11px] text-stone-500">เก็บ measures ที่วัดได้, grain ชัดเจน</div>
+        </div>
+      </div>
+
+      <!-- Example schema -->
+      <div class="code-block mb-4 text-[10px]">
+<span class="cm">-- fct_orders: 1 row = 1 order line item</span>
+<span class="kw">CREATE TABLE</span> mart.fct_orders <span class="kw">AS</span>
+<span class="kw">SELECT</span>
+  <span class="cm">-- Surrogate key (PK)</span>
+  {{ <span class="fn">dbt_utils.generate_surrogate_key</span>([<span class="str">'order_id'</span>, <span class="str">'item_id'</span>]) }} <span class="kw">AS</span> <span class="col">order_item_sk</span>,
+
+  <span class="cm">-- Foreign keys → Dimension tables</span>
+  <span class="col">order_id</span>,
+  <span class="col">customer_sk</span>,  <span class="cm">-- FK → dim_customers</span>
+  <span class="col">product_sk</span>,   <span class="cm">-- FK → dim_products</span>
+  <span class="col">date_sk</span>,       <span class="cm">-- FK → dim_date</span>
+  <span class="col">store_sk</span>,      <span class="cm">-- FK → dim_stores</span>
+
+  <span class="cm">-- Degenerate dimensions (no dim table needed)</span>
+  <span class="col">order_status</span>,
+  <span class="col">payment_method</span>,
+
+  <span class="cm">-- Measures (additive facts)</span>
+  <span class="col">quantity</span>,
+  <span class="col">unit_price</span>,
+  <span class="col">gross_revenue</span>,
+  <span class="col">discount_amount</span>,
+  <span class="col">net_revenue</span>,       <span class="cm">-- = gross - discount</span>
+  <span class="col">cogs</span>,               <span class="cm">-- cost of goods sold</span>
+  <span class="col">gross_margin</span>,       <span class="cm">-- = net_revenue - cogs</span>
+  <span class="col">fulfillment_cost</span>,
+  <span class="col">net_margin</span>          <span class="cm">-- = gross_margin - fulfillment</span>
+<span class="kw">FROM</span> {{ <span class="ref">ref</span>(<span class="str">'int_order_items_enriched'</span>) }}
+      </div>
+
+      <div class="mono text-[9px] text-stone-400 tracking-wider mb-2">กฎการออกแบบ Fact Table</div>
+      <div class="space-y-2">
+        <div class="flex items-start gap-2 bg-stone-50 rounded-lg p-2.5 border border-stone-100">
+          <div class="rule-num bg-yellow-50 border border-yellow-200 text-yellow-700">1</div>
+          <div>
+            <div class="text-[12px] font-medium text-stone-700">กำหนด Grain ก่อนทุกอย่าง</div>
+            <div class="text-[11px] text-stone-500 mt-0.5">"1 row = 1 อะไร?" — ต้องตอบได้ เช่น "1 order line item", "1 daily stock snapshot" — grain ไม่ชัด = fact table พัง</div>
+          </div>
+        </div>
+        <div class="flex items-start gap-2 bg-stone-50 rounded-lg p-2.5 border border-stone-100">
+          <div class="rule-num bg-yellow-50 border border-yellow-200 text-yellow-700">2</div>
+          <div>
+            <div class="text-[12px] font-medium text-stone-700">เก็บแค่ Measures ที่ Additive</div>
+            <div class="text-[11px] text-stone-500 mt-0.5">quantity, revenue, cost — SUM ได้ทุก dimension ✅ / avg_price, ratio — ไม่ additive ❌ ให้คำนวณใน BI แทน</div>
+          </div>
+        </div>
+        <div class="flex items-start gap-2 bg-stone-50 rounded-lg p-2.5 border border-stone-100">
+          <div class="rule-num bg-yellow-50 border border-yellow-200 text-yellow-700">3</div>
+          <div>
+            <div class="text-[12px] font-medium text-stone-700">Foreign keys ทุกตัวต้องอ้างอิง Dimension</div>
+            <div class="text-[11px] text-stone-500 mt-0.5">customer_sk → dim_customers, date_sk → dim_date — ห้ามเก็บ customer_name ใน fact table</div>
+          </div>
+        </div>
+        <div class="flex items-start gap-2 bg-stone-50 rounded-lg p-2.5 border border-stone-100">
+          <div class="rule-num bg-yellow-50 border border-yellow-200 text-yellow-700">4</div>
+          <div>
+            <div class="text-[12px] font-medium text-stone-700">Surrogate Key (SK) ไม่ใช่ Natural Key (NK)</div>
+            <div class="text-[11px] text-stone-500 mt-0.5">ใช้ auto-generated hash/int SK แทน business key — ทำให้ join เร็ว รองรับ SCD (Slowly Changing Dimension)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIMENSION TABLE DESIGN -->
+    <div class="card p-5 shadow-sm">
+      <div class="flex items-center gap-2 mb-4">
+        <div class="w-7 h-7 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center flex-shrink-0">
+          <svg class="w-4 h-4 text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
+        </div>
+        <div>
+          <div class="text-[14px] font-semibold text-stone-800">Dimension Table — หลักการออกแบบ</div>
+          <div class="text-[11px] text-stone-500">เก็บ context และ attributes สำหรับ filter/group</div>
+        </div>
+      </div>
+
+      <div class="code-block mb-4 text-[10px]">
+<span class="cm">-- dim_customers: 1 row = 1 customer (current state)</span>
+<span class="kw">CREATE TABLE</span> mart.dim_customers <span class="kw">AS</span>
+<span class="kw">SELECT</span>
+  <span class="cm">-- Surrogate key</span>
+  {{ <span class="fn">dbt_utils.generate_surrogate_key</span>([<span class="str">'customer_id'</span>]) }} <span class="kw">AS</span> <span class="col">customer_sk</span>,
+
+  <span class="cm">-- Natural key (จาก source)</span>
+  <span class="col">customer_id</span>,
+
+  <span class="cm">-- Descriptive attributes (denormalized)</span>
+  <span class="col">full_name</span>,
+  <span class="col">email</span>,
+  <span class="col">phone</span>,
+  <span class="col">city</span>, <span class="col">province</span>, <span class="col">region</span>,
+
+  <span class="cm">-- Derived / enriched attributes</span>
+  <span class="col">customer_tier</span>,       <span class="cm">-- Gold/Silver/Bronze</span>
+  <span class="col">signup_month</span>,        <span class="cm">-- YYYY-MM</span>
+  <span class="col">age_group</span>,           <span class="cm">-- '25-34', '35-44'</span>
+  <span class="col">is_first_time_buyer</span>,
+  <span class="col">preferred_category</span>,
+
+  <span class="cm">-- SCD Type 2 fields (ถ้าต้องการ history)</span>
+  <span class="col">valid_from</span>, <span class="col">valid_to</span>, <span class="col">is_current</span>
+
+<span class="kw">FROM</span> {{ <span class="ref">ref</span>(<span class="str">'int_customers_enriched'</span>) }}
+      </div>
+
+      <div class="mono text-[9px] text-stone-400 tracking-wider mb-2">SCD Types — Slowly Changing Dimensions</div>
+      <div class="grid grid-cols-3 gap-2 mb-3">
+        <div class="bg-stone-50 rounded-lg p-2.5 border border-stone-200">
+          <div class="mono text-[9px] text-stone-500 mb-1">SCD Type 1</div>
+          <div class="text-[11px] font-medium text-stone-700 mb-1">Overwrite</div>
+          <div class="text-[10px] text-stone-500 leading-relaxed">Update row ตรงๆ — ไม่มี history เหมาะกับ email, phone</div>
+        </div>
+        <div class="bg-blue-50 rounded-lg p-2.5 border border-blue-200">
+          <div class="mono text-[9px] text-blue-600 mb-1">SCD Type 2 ⭐</div>
+          <div class="text-[11px] font-medium text-stone-700 mb-1">New Row + History</div>
+          <div class="text-[10px] text-stone-500 leading-relaxed">เพิ่ม row ใหม่ เก็บ valid_from/to — track ทุก change เหมาะกับ tier, address</div>
+        </div>
+        <div class="bg-stone-50 rounded-lg p-2.5 border border-stone-200">
+          <div class="mono text-[9px] text-stone-500 mb-1">SCD Type 3</div>
+          <div class="text-[11px] font-medium text-stone-700 mb-1">Previous Value</div>
+          <div class="text-[10px] text-stone-500 leading-relaxed">เพิ่ม column "previous_value" — เหมาะกับ track 1 change เท่านั้น</div>
+        </div>
+      </div>
+
+      <div class="mono text-[9px] text-stone-400 tracking-wider mb-2">Dimension ประเภทพิเศษ</div>
+      <div class="space-y-1.5">
+        <div class="flex items-start gap-2 text-[11px] text-stone-600 bg-stone-50 rounded-lg p-2 border border-stone-100">
+          <span class="text-blue-500 flex-shrink-0 font-medium">Date Dim</span>
+          <span>สร้างล่วงหน้า 10–20 ปี — day, week, month, quarter, fiscal_year, is_weekend, is_holiday</span>
+        </div>
+        <div class="flex items-start gap-2 text-[11px] text-stone-600 bg-stone-50 rounded-lg p-2 border border-stone-100">
+          <span class="text-green-500 flex-shrink-0 font-medium">Conformed Dim</span>
+          <span>dim_customers, dim_products ถูกใช้ร่วมกันโดยทุก Fact table — ห้าม duplicate</span>
+        </div>
+        <div class="flex items-start gap-2 text-[11px] text-stone-600 bg-stone-50 rounded-lg p-2 border border-stone-100">
+          <span class="text-amber-500 flex-shrink-0 font-medium">Junk Dim</span>
+          <span>รวม low-cardinality flags เช่น is_promotion, is_gift, is_return เป็น table เดียว ลด columns ใน fact</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════ DBT LAYER DETAIL + SQL EXAMPLES ══════════ -->
+<div class="mb-10 anim" style="animation-delay:.13s">
+  <div class="sdiv">
+    <svg class="w-3 h-3 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5"/></svg>
+    dbt Layer Pattern — โค้ดตัวอย่างจริงสำหรับ E-Commerce
+  </div>
+
+  <div class="grid grid-cols-3 gap-3">
+
+    <!-- STAGING -->
+    <div class="card p-4 shadow-sm border-l-4 border-blue-400">
+      <div class="flex items-center gap-2 mb-3">
+        <div class="mat-view mono text-[9px] px-2 py-0.5 rounded-full">VIEW</div>
+        <div class="text-[13px] font-semibold text-stone-800">Staging Layer</div>
+      </div>
+      <div class="mono text-[9px] text-stone-400 tracking-wider mb-1.5">หลักการ</div>
+      <div class="space-y-1 mb-3">
+        <div class="text-[11px] text-stone-600 flex items-start gap-1.5"><span class="text-blue-400 flex-shrink-0">✓</span> 1:1 กับ source table</div>
+        <div class="text-[11px] text-stone-600 flex items-start gap-1.5"><span class="text-blue-400 flex-shrink-0">✓</span> Rename, cast type, basic filter only</div>
+        <div class="text-[11px] text-stone-600 flex items-start gap-1.5"><span class="text-blue-400 flex-shrink-0">✓</span> ไม่มี business logic, ไม่มี JOIN ข้าม domain</div>
+        <div class="text-[11px] text-red-500 flex items-start gap-1.5"><span class="flex-shrink-0">✗</span> ไม่ aggregate, ไม่ calculate margin</div>
+      </div>
+      <div class="code-block text-[9px]">
+<span class="cm">-- models/staging/stg_orders.sql</span>
+<span class="kw">WITH</span> source <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> * <span class="kw">FROM</span> {{ <span class="ref">source</span>(<span class="str">'shopee'</span>, <span class="str">'orders'</span>) }}
+),
+renamed <span class="kw">AS</span> (
+  <span class="kw">SELECT</span>
+    <span class="cm">-- cast + rename</span>
+    <span class="fn">CAST</span>(<span class="col">ord_id</span> <span class="kw">AS</span> <span class="fn">STRING</span>) <span class="kw">AS</span> <span class="col">order_id</span>,
+    <span class="fn">CAST</span>(<span class="col">cust_id</span> <span class="kw">AS</span> <span class="fn">INT64</span>)  <span class="kw">AS</span> <span class="col">customer_id</span>,
+    <span class="fn">PARSE_DATE</span>(<span class="str">'%Y%m%d'</span>,<span class="col">ord_dt</span>) <span class="kw">AS</span> <span class="col">order_date</span>,
+    <span class="fn">CAST</span>(<span class="col">amt</span> <span class="kw">AS</span> <span class="fn">NUMERIC</span>)       <span class="kw">AS</span> <span class="col">order_amount</span>,
+    <span class="fn">UPPER</span>(<span class="col">status</span>)              <span class="kw">AS</span> <span class="col">order_status</span>,
+    <span class="col">created_at</span>
+  <span class="kw">FROM</span> source
+  <span class="cm">-- basic filter only</span>
+  <span class="kw">WHERE</span> <span class="col">ord_id</span> <span class="kw">IS NOT NULL</span>
+)
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> renamed
+      </div>
+    </div>
+
+    <!-- INTERMEDIATE -->
+    <div class="card p-4 shadow-sm border-l-4 border-green-400">
+      <div class="flex items-center gap-2 mb-3">
+        <div class="mat-view mono text-[9px] px-2 py-0.5 rounded-full">VIEW / EPHEMERAL</div>
+        <div class="text-[13px] font-semibold text-stone-800">Intermediate Layer</div>
+      </div>
+      <div class="mono text-[9px] text-stone-400 tracking-wider mb-1.5">หลักการ</div>
+      <div class="space-y-1 mb-3">
+        <div class="text-[11px] text-stone-600 flex items-start gap-1.5"><span class="text-green-400 flex-shrink-0">✓</span> Join stg_ หลายตัว, apply business logic</div>
+        <div class="text-[11px] text-stone-600 flex items-start gap-1.5"><span class="text-green-400 flex-shrink-0">✓</span> 4–6 staging ต่อ 1 intermediate</div>
+        <div class="text-[11px] text-stone-600 flex items-start gap-1.5"><span class="text-green-400 flex-shrink-0">✓</span> reused โดย mart หลายตัวได้</div>
+        <div class="text-[11px] text-red-500 flex items-start gap-1.5"><span class="flex-shrink-0">✗</span> ไม่ expose ให้ BI user โดยตรง</div>
+      </div>
+      <div class="code-block text-[9px]">
+<span class="cm">-- models/intermediate/int_order_items_enriched.sql</span>
+<span class="kw">WITH</span> orders <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> * <span class="kw">FROM</span> {{ <span class="ref">ref</span>(<span class="str">'stg_orders'</span>) }}
+),
+items <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> * <span class="kw">FROM</span> {{ <span class="ref">ref</span>(<span class="str">'stg_order_items'</span>) }}
+),
+products <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> * <span class="kw">FROM</span> {{ <span class="ref">ref</span>(<span class="str">'stg_products'</span>) }}
+)
+<span class="kw">SELECT</span>
+  o.<span class="col">order_id</span>, o.<span class="col">customer_id</span>, o.<span class="col">order_date</span>,
+  i.<span class="col">item_id</span>, i.<span class="col">quantity</span>, i.<span class="col">unit_price</span>,
+  p.<span class="col">cogs</span>, p.<span class="col">category</span>,
+
+  <span class="cm">-- Business logic คำนวณ margin จริง</span>
+  i.<span class="col">unit_price</span> * i.<span class="col">quantity</span>        <span class="kw">AS</span> <span class="col">gross_revenue</span>,
+  i.<span class="col">discount_amount</span>               <span class="kw">AS</span> <span class="col">discount</span>,
+  (i.<span class="col">unit_price</span> * i.<span class="col">quantity</span>)
+    - i.<span class="col">discount_amount</span>            <span class="kw">AS</span> <span class="col">net_revenue</span>,
+  p.<span class="col">cogs</span> * i.<span class="col">quantity</span>            <span class="kw">AS</span> <span class="col">total_cogs</span>
+
+<span class="kw">FROM</span> orders o
+<span class="kw">JOIN</span> items  i <span class="kw">ON</span> o.<span class="col">order_id</span> = i.<span class="col">order_id</span>
+<span class="kw">JOIN</span> products p <span class="kw">ON</span> i.<span class="col">product_id</span> = p.<span class="col">product_id</span>
+      </div>
+    </div>
+
+    <!-- MART -->
+    <div class="card p-4 shadow-sm border-l-4 border-purple-400">
+      <div class="flex items-center gap-2 mb-3">
+        <div class="mat-table mono text-[9px] px-2 py-0.5 rounded-full">TABLE (or INCREMENTAL)</div>
+        <div class="text-[13px] font-semibold text-stone-800">Mart Layer</div>
+      </div>
+      <div class="mono text-[9px] text-stone-400 tracking-wider mb-1.5">หลักการ</div>
+      <div class="space-y-1 mb-3">
+        <div class="text-[11px] text-stone-600 flex items-start gap-1.5"><span class="text-purple-400 flex-shrink-0">✓</span> business entity เดียว, grain ชัดเจน</div>
+        <div class="text-[11px] text-stone-600 flex items-start gap-1.5"><span class="text-purple-400 flex-shrink-0">✓</span> reference จาก int_ หรือ stg_ เท่านั้น</div>
+        <div class="text-[11px] text-stone-600 flex items-start gap-1.5"><span class="text-purple-400 flex-shrink-0">✓</span> BI users query ได้ตรง ไม่ต้อง join เพิ่ม</div>
+        <div class="text-[11px] text-red-500 flex items-start gap-1.5"><span class="flex-shrink-0">✗</span> ไม่ทำ logic ซ้ำจาก intermediate</div>
+      </div>
+      <div class="code-block text-[9px]">
+<span class="cm">-- models/marts/finance/fct_orders.sql</span>
+<span class="cm">-- config: materialized='incremental'</span>
+{{
+  <span class="fn">config</span>(
+    <span class="col">materialized</span>=<span class="str">'incremental'</span>,
+    <span class="col">unique_key</span>=<span class="str">'order_item_sk'</span>,
+    <span class="col">incremental_strategy</span>=<span class="str">'merge'</span>,
+    <span class="col">partition_by</span>={
+      <span class="str">'field'</span>: <span class="str">'order_date'</span>,
+      <span class="str">'granularity'</span>: <span class="str">'day'</span>
+    }
+  )
+}}
+<span class="kw">SELECT</span>
+  {{ <span class="fn">dbt_utils.generate_surrogate_key</span>(
+    [<span class="str">'order_id'</span>,<span class="str">'item_id'</span>]) }}  <span class="kw">AS</span> <span class="col">order_item_sk</span>,
+  * <span class="cm">-- all measures from intermediate</span>
+<span class="kw">FROM</span> {{ <span class="ref">ref</span>(<span class="str">'int_order_items_enriched'</span>) }}
+{% <span class="kw">if</span> is_incremental() %}
+  <span class="kw">WHERE</span> <span class="col">order_date</span> >= <span class="fn">DATE_SUB</span>(CURRENT_DATE(), <span class="nb">3</span>)
+{% <span class="kw">endif</span> %}
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════ CONFORMED DIMENSIONS ══════════ -->
+<div class="mb-10 anim" style="animation-delay:.16s">
+  <div class="sdiv">
+    <svg class="w-3 h-3 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244"/></svg>
+    Conformed Dimensions — หัวใจของ Multi-Mart Integration
+  </div>
+
+  <div class="card p-5 shadow-sm">
+    <div class="grid grid-cols-2 gap-6">
+      <div>
+        <div class="text-[13px] font-semibold text-stone-800 mb-2">ทำไม Conformed Dimension ถึงสำคัญ?</div>
+        <p class="text-[12px] text-stone-500 leading-relaxed mb-4">Conformed Dimension คือ dimension ที่ใช้นิยาม "customer" หรือ "product" เหมือนกันทั่วทั้งองค์กร — Finance และ Marketing ต้องมอง customer เหมือนกัน ไม่อย่างนั้นตัวเลขไม่ตรงกัน</p>
+
+        <!-- Visual: shared dims -->
+        <div class="bg-stone-50 rounded-xl p-4 border border-stone-200">
+          <div class="flex justify-center mb-3">
+            <div class="flex gap-4 items-center">
+              <div class="sbox dim text-[10px] w-28">dim_customers<br><span class="text-[9px] font-normal text-blue-500">Conformed ✓</span></div>
+              <div class="sbox bg-green-50 border-green-300 text-green-700 text-[10px] w-28">dim_date<br><span class="text-[9px] font-normal text-green-500">Conformed ✓</span></div>
+              <div class="sbox bg-purple-50 border-purple-300 text-purple-700 text-[10px] w-28">dim_products<br><span class="text-[9px] font-normal text-purple-500">Conformed ✓</span></div>
+            </div>
+          </div>
+          <div class="flex justify-between items-end gap-2">
+            <div class="flex flex-col items-center gap-1 flex-1">
+              <div class="text-[9px] text-stone-400 text-center">ใช้ dim เดียวกัน</div>
+              <div class="sbox fact text-[10px] w-full">fct_orders<br>(Finance Mart)</div>
+            </div>
+            <div class="flex flex-col items-center gap-1 flex-1">
+              <div class="text-[9px] text-stone-400 text-center">ใช้ dim เดียวกัน</div>
+              <div class="sbox bg-teal-50 border-teal-300 text-teal-800 text-[10px] w-full">fct_marketing<br>(Marketing Mart)</div>
+            </div>
+            <div class="flex flex-col items-center gap-1 flex-1">
+              <div class="text-[9px] text-stone-400 text-center">ใช้ dim เดียวกัน</div>
+              <div class="sbox bg-pink-50 border-pink-300 text-pink-800 text-[10px] w-full">fct_fulfillment<br>(Ops Mart)</div>
+            </div>
+          </div>
+          <div class="text-center mt-2 text-[10px] text-stone-400">→ cross-mart analysis ทำได้ทันที ตัวเลขตรงกันทุก department</div>
+        </div>
+      </div>
+
+      <div>
+        <div class="text-[13px] font-semibold text-stone-800 mb-2">กฎการ Conform ที่ต้องทำ</div>
+        <div class="space-y-2">
+          <div class="flex items-start gap-2 bg-green-50 rounded-lg p-2.5 border border-green-200">
+            <svg class="w-4 h-4 text-green-500 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <div>
+              <div class="text-[12px] font-medium text-stone-700">ชื่อ column เหมือนกันทุก Mart</div>
+              <div class="text-[11px] text-stone-500">customer_id, customer_name — ห้ามตั้งชื่อต่างกัน เช่น cust_id vs customer_id</div>
+            </div>
+          </div>
+          <div class="flex items-start gap-2 bg-green-50 rounded-lg p-2.5 border border-green-200">
+            <svg class="w-4 h-4 text-green-500 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <div>
+              <div class="text-[12px] font-medium text-stone-700">Business definition เดียวกัน</div>
+              <div class="text-[11px] text-stone-500">"Revenue" = gross หรือ net? — ต้องกำหนดใน dbt docs ให้ชัด ใช้เหมือนกันทั้งองค์กร</div>
+            </div>
+          </div>
+          <div class="flex items-start gap-2 bg-green-50 rounded-lg p-2.5 border border-green-200">
+            <svg class="w-4 h-4 text-green-500 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <div>
+              <div class="text-[12px] font-medium text-stone-700">Granularity ต้องตรงกัน</div>
+              <div class="text-[11px] text-stone-500">dim_date ต้องมี grain วัน — ทุก fact table join ที่ระดับวันเสมอ ไม่ใช่บางตัวรายเดือน</div>
+            </div>
+          </div>
+          <div class="flex items-start gap-2 bg-red-50 rounded-lg p-2.5 border border-red-200">
+            <svg class="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+            <div>
+              <div class="text-[12px] font-medium text-stone-700">Anti-pattern: marketing_customers และ finance_customers แยกกัน</div>
+              <div class="text-[11px] text-stone-500">ถ้าสร้าง dim ต่างกันต่อ department → cross-department query ทำไม่ได้ → ตัวเลขไม่ตรง</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ BEST PRACTICE RULES ══════════ -->
+<div class="mb-10 anim" style="animation-delay:.19s">
+  <div class="sdiv">
+    <svg class="w-3 h-3 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.562.562 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/></svg>
+    Best Practice Rules — 10 หลักการที่ต้องทำ
+  </div>
+
+  <div class="grid grid-cols-2 gap-3">
+
+    <div class="card p-4 shadow-sm">
+      <div class="flex items-start gap-3 mb-2">
+        <div class="rule-num bg-indigo-50 border border-indigo-200 text-indigo-700">1</div>
+        <div>
+          <div class="text-[13px] font-semibold text-stone-800">Never build Mart โดย query raw table โดยตรง</div>
+          <div class="text-[11px] text-stone-500 mt-1 leading-relaxed">Mart ต้อง reference จาก <code class="mono bg-stone-100 px-1 rounded text-[10px]">stg_</code> หรือ <code class="mono bg-stone-100 px-1 rounded text-[10px]">int_</code> เสมอ — ถ้า raw เปลี่ยน Mart จะ break ทันที ถ้า query ผ่าน staging จะมี layer รองรับ</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-4 shadow-sm">
+      <div class="flex items-start gap-3 mb-2">
+        <div class="rule-num bg-indigo-50 border border-indigo-200 text-indigo-700">2</div>
+        <div>
+          <div class="text-[13px] font-semibold text-stone-800">One concept = One Mart (ห้าม finance_orders และ marketing_orders)</div>
+          <div class="text-[11px] text-stone-500 mt-1 leading-relaxed">สร้าง <code class="mono bg-stone-100 px-1 rounded text-[10px]">fct_orders</code> เดียว แล้วให้แต่ละทีม filter/aggregate เอาใน BI tool — duplicate mart = ตัวเลขต่างกัน</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-4 shadow-sm">
+      <div class="flex items-start gap-3 mb-2">
+        <div class="rule-num bg-indigo-50 border border-indigo-200 text-indigo-700">3</div>
+        <div>
+          <div class="text-[13px] font-semibold text-stone-800">Fact table ต้องเป็น Incremental สำหรับ Big Table</div>
+          <div class="text-[11px] text-stone-500 mt-1 leading-relaxed">ถ้า order &gt;1M rows/day ใช้ incremental + partition by date — full refresh ทุกคืนคือการ burn เงิน compute โดยไม่จำเป็น</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-4 shadow-sm">
+      <div class="flex items-start gap-3 mb-2">
+        <div class="rule-num bg-indigo-50 border border-indigo-200 text-indigo-700">4</div>
+        <div>
+          <div class="text-[13px] font-semibold text-stone-800">Dimension ใช้ Surrogate Key ไม่ใช่ Natural Key</div>
+          <div class="text-[11px] text-stone-500 mt-1 leading-relaxed">customer_sk (hash/int) แทน customer_id (string จาก source) — SK ไม่เปลี่ยนแม้ source เปลี่ยน, join เร็วกว่า STRING JOIN 3–10x</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-4 shadow-sm">
+      <div class="flex items-start gap-3 mb-2">
+        <div class="rule-num bg-indigo-50 border border-indigo-200 text-indigo-700">5</div>
+        <div>
+          <div class="text-[13px] font-semibold text-stone-800">Date Dimension ต้องสร้างแยกต่างหาก เสมอ</div>
+          <div class="text-[11px] text-stone-500 mt-1 leading-relaxed">ไม่ใช้ DATE_TRUNC() ใน fact table — สร้าง dim_date ล่วงหน้า 20 ปี ใส่ fiscal_year, is_holiday, week_of_year — BI tools ทำงานกับ date dim ได้ดีกว่ามาก</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-4 shadow-sm">
+      <div class="flex items-start gap-3 mb-2">
+        <div class="rule-num bg-indigo-50 border border-indigo-200 text-indigo-700">6</div>
+        <div>
+          <div class="text-[13px] font-semibold text-stone-800">Materialized View สำหรับ Aggregation ที่ query บ่อย</div>
+          <div class="text-[11px] text-stone-500 mt-1 leading-relaxed">สร้าง <code class="mono bg-stone-100 px-1 rounded text-[10px]">agg_daily_revenue</code> เป็น Materialized View — Dashboard ดึงเร็ว ≤100ms แทน scan fact table ทุกครั้ง</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-4 shadow-sm">
+      <div class="flex items-start gap-3 mb-2">
+        <div class="rule-num bg-indigo-50 border border-indigo-200 text-indigo-700">7</div>
+        <div>
+          <div class="text-[13px] font-semibold text-stone-800">dbt Tests ทุก model — not_null + unique + accepted_values</div>
+          <div class="text-[11px] text-stone-500 mt-1 leading-relaxed">Staging: test ทุก PK, FK / Intermediate: test business rules (margin &gt; 0) / Mart: test ทุก measure — catch ปัญหาก่อน deploy</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-4 shadow-sm">
+      <div class="flex items-start gap-3 mb-2">
+        <div class="rule-num bg-indigo-50 border border-indigo-200 text-indigo-700">8</div>
+        <div>
+          <div class="text-[13px] font-semibold text-stone-800">Document ทุก Column ใน schema.yml</div>
+          <div class="text-[11px] text-stone-500 mt-1 leading-relaxed">net_revenue: "ราคาขาย − ส่วนลด − ค่า marketplace fee" — ทีม Finance และ Ops ต้องเข้าใจนิยามเหมือนกัน ไม่งั้นตัวเลขทะเลาะกันทุกเดือน</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-4 shadow-sm">
+      <div class="flex items-start gap-3 mb-2">
+        <div class="rule-num bg-indigo-50 border border-indigo-200 text-indigo-700">9</div>
+        <div>
+          <div class="text-[13px] font-semibold text-stone-800">Row-Level Security บน Mart ไม่ใช่บน raw</div>
+          <div class="text-[11px] text-stone-500 mt-1 leading-relaxed">ตั้ง BigQuery Row Access Policy บน <code class="mono bg-stone-100 px-1 rounded text-[10px]">fct_orders</code> ให้ Finance เห็น margin / CS เห็นแค่ order status — control ที่ mart layer</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p-4 shadow-sm">
+      <div class="flex items-start gap-3 mb-2">
+        <div class="rule-num bg-indigo-50 border border-indigo-200 text-indigo-700">10</div>
+        <div>
+          <div class="text-[13px] font-semibold text-stone-800">Partition + Cluster Fact Table ตาม Query Pattern</div>
+          <div class="text-[11px] text-stone-500 mt-1 leading-relaxed">Partition by order_date (วันนิยม filter วัน) + Cluster by customer_id (รอง) — ลด bytes scan 80–95% ประหยัด BigQuery cost อย่างมาก</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════ WARNING / ANTI-PATTERNS ══════════ -->
+<div class="mb-6 anim" style="animation-delay:.22s">
+  <div class="warn-box p-4">
+    <div class="flex items-start gap-3 mb-3">
+      <svg class="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>
+      <div class="text-[13px] font-semibold text-stone-800">Anti-Patterns ที่พบบ่อย — ห้ามทำ</div>
+    </div>
+    <div class="grid grid-cols-3 gap-3">
+      <div class="bg-white rounded-lg p-3 border border-amber-100">
+        <div class="mono text-[9px] text-red-500 tracking-wider mb-1.5">ANTI-PATTERN 1</div>
+        <div class="text-[12px] font-medium text-stone-700 mb-1">God Fact Table</div>
+        <div class="text-[11px] text-stone-500 leading-relaxed">รวมทุก measure ของทุก business process ใน fact เดียว — 200 columns, เข้าใจยาก, query ช้า — แยกเป็น fct_orders, fct_fulfillment, fct_returns แทน</div>
+      </div>
+      <div class="bg-white rounded-lg p-3 border border-amber-100">
+        <div class="mono text-[9px] text-red-500 tracking-wider mb-1.5">ANTI-PATTERN 2</div>
+        <div class="text-[12px] font-medium text-stone-700 mb-1">Descriptive Attribute ใน Fact</div>
+        <div class="text-[11px] text-stone-500 leading-relaxed">ใส่ customer_name, product_category ใน fct_orders — ทุกครั้งชื่อเปลี่ยน ต้อง update fact ทั้งหมด — ใส่ใน dimension แทน</div>
+      </div>
+      <div class="bg-white rounded-lg p-3 border border-amber-100">
+        <div class="mono text-[9px] text-red-500 tracking-wider mb-1.5">ANTI-PATTERN 3</div>
+        <div class="text-[12px] font-medium text-stone-700 mb-1">Non-additive Fact ใน Fact Table</div>
+        <div class="text-[11px] text-stone-500 leading-relaxed">เก็บ avg_order_value, margin_rate (%) ใน fact — SUM(margin_rate) ไม่มีความหมาย — ให้คำนวณใน BI: SUM(net_margin) / SUM(revenue)</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Footer -->
+<div class="text-center pb-6 anim" style="animation-delay:.24s">
+  <div class="inline-flex items-center gap-3 bg-white border border-stone-200 rounded-full px-5 py-2 shadow-sm">
+    <span class="mono text-stone-500 text-[10px]">Staging = VIEW · Intermediate = VIEW · Mart = TABLE · Aggregation = MATERIALIZED VIEW</span>
+  </div>
+  <div class="mt-3 mono text-stone-300 text-[9px] tracking-widest">TH8 DECISION INTELLIGENCE · EDW TO DATA MART DESIGN · 2026</div>
+</div>
+
+</div>
+</body>
+</html>

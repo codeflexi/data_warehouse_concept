@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Engineering Knowledge Base — TH8 Decision Intelligence</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Instrument+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: 'Instrument Sans', sans-serif; background: #0b0e16; color: #e2e8f0; margin: 0; }
+  .serif { font-family: 'Instrument Serif', serif; }
+  .mono  { font-family: 'JetBrains Mono', monospace; }
+
+  body::before {
+    content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
+    background-image: radial-gradient(rgba(255,255,255,.025) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
+  .rel { position:relative; z-index:1; }
+
+  @keyframes fadeUp { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:translateY(0)} }
+  .anim { opacity:0; animation: fadeUp .55s ease forwards; }
+
+  .card-link {
+    background: rgba(255,255,255,.03);
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 16px;
+    transition: all .22s ease;
+    text-decoration: none;
+    display: block;
+    position: relative;
+    overflow: hidden;
+  }
+  .card-link::before {
+    content:'';
+    position:absolute; inset:0; opacity:0;
+    transition: opacity .22s;
+  }
+  .card-link:hover {
+    transform: translateY(-3px);
+    border-color: rgba(255,255,255,.14);
+  }
+  .card-link.c1::before { background: radial-gradient(ellipse at top left, rgba(59,130,246,.07), transparent 60%); }
+  .card-link.c2::before { background: radial-gradient(ellipse at top left, rgba(16,185,129,.07), transparent 60%); }
+  .card-link.c3::before { background: radial-gradient(ellipse at top left, rgba(245,158,11,.07), transparent 60%); }
+  .card-link.c4::before { background: radial-gradient(ellipse at top left, rgba(139,92,246,.07), transparent 60%); }
+  .card-link.c5::before { background: radial-gradient(ellipse at top left, rgba(244,63,94,.07), transparent 60%); }
+  .card-link.c6::before { background: radial-gradient(ellipse at top left, rgba(251,146,60,.07), transparent 60%); }
+  .card-link:hover::before { opacity:1; }
+
+  .badge { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:.08em; text-transform:uppercase; padding:3px 8px; border-radius:20px; }
+  .path-line { height:1px; flex:1; background: linear-gradient(90deg, rgba(255,255,255,.12), transparent); }
+  .tag-topic { font-size:10px; padding:2px 8px; border-radius:12px; border:1px solid rgba(255,255,255,.1); color:rgba(255,255,255,.4); }
+</style>
+</head>
+<body class="min-h-screen py-14 px-5">
+<div class="rel max-w-4xl mx-auto">
+
+  <!-- HEADER -->
+  <div class="text-center mb-16 anim" style="animation-delay:.0s">
+    <div class="inline-flex items-center gap-2 border border-white/10 rounded-full px-4 py-1.5 mb-6">
+      <div class="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse"></div>
+      <span class="mono text-white/35 text-[10px] tracking-widest">TH8 DECISION INTELLIGENCE · KNOWLEDGE BASE · 2026</span>
+    </div>
+    <h1 class="serif text-[44px] text-white mb-4 leading-tight">
+      Data Engineering<br>
+      <span class="italic text-blue-400">Knowledge Base</span>
+    </h1>
+    <p class="text-white/45 text-[14px] max-w-lg mx-auto leading-relaxed">
+      คู่มือฉบับสมบูรณ์ ตั้งแต่ Lifecycle, Toolstack, Architecture Theory<br>
+      จนถึงการออกแบบ Data Warehouse จริง — พร้อมตัวอย่าง E-Commerce
+    </p>
+    <!-- Learning path -->
+    <div class="inline-flex items-center gap-2 mt-6 bg-white/3 border border-white/8 rounded-full px-5 py-2">
+      <span class="mono text-[10px] text-white/30">เส้นทางแนะนำ:</span>
+      <span class="text-[11px] text-white/50">01 → 02 → 03 → 04 → 05 → 06</span>
+      <svg class="w-3 h-3 text-white/25" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+    </div>
+  </div>
+
+  <!-- SECTION: FOUNDATION -->
+  <div class="mb-3 anim" style="animation-delay:.06s">
+    <div class="flex items-center gap-3 mb-4">
+      <span class="mono text-[9px] text-blue-400/70 tracking-widest">PART 1</span>
+      <div class="path-line"></div>
+      <span class="mono text-[9px] text-white/20 tracking-widest">FOUNDATION</span>
+    </div>
+  </div>
+
+  <!-- Card 01 -->
+  <a href="01-lifecycle-overview.html" class="card-link c1 p-6 mb-4 anim" style="animation-delay:.08s">
+    <div class="flex items-start gap-4">
+      <div class="flex-shrink-0 w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
+        <span class="mono text-blue-400 text-[13px] font-medium">01</span>
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-2 mb-1 flex-wrap">
+          <h2 class="text-[16px] font-semibold text-white">Data Engineering Lifecycle — Overview</h2>
+          <span class="badge bg-blue-900/50 text-blue-300 border border-blue-700/40">Beginner friendly</span>
+        </div>
+        <p class="text-white/40 text-[13px] leading-relaxed mb-3">
+          ภาพรวม lifecycle ครบทุก layer ตั้งแต่ Ingestion → Transformation → Serving → AI/ML
+          พร้อมตัวอย่าง E-Commerce จริง failure modes และ tools แนะนำแต่ละชั้น
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <span class="tag-topic">Lifecycle overview</span>
+          <span class="tag-topic">Ingestion</span>
+          <span class="tag-topic">Transformation</span>
+          <span class="tag-topic">Serving</span>
+          <span class="tag-topic">E-Commerce</span>
+        </div>
+      </div>
+      <div class="flex-shrink-0 text-white/20 mt-1">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+      </div>
+    </div>
+  </a>
+
+  <!-- Card 02 -->
+  <a href="02-lifecycle-deep.html" class="card-link c2 p-6 mb-8 anim" style="animation-delay:.10s">
+    <div class="flex items-start gap-4">
+      <div class="flex-shrink-0 w-10 h-10 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center">
+        <span class="mono text-teal-400 text-[13px] font-medium">02</span>
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-2 mb-1 flex-wrap">
+          <h2 class="text-[16px] font-semibold text-white">Data Engineering Lifecycle — Deep Dive</h2>
+          <span class="badge bg-teal-900/50 text-teal-300 border border-teal-700/40">Detailed</span>
+        </div>
+        <p class="text-white/40 text-[13px] leading-relaxed mb-3">
+          ลงลึกทุก layer พร้อม tools จริง, business logic ที่ใช้ใน E-Commerce,
+          failure modes พร้อม chain effect, Foundational undercurrents ครบ 4 ด้าน
+          และ business outcomes ที่วัดได้จริง
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <span class="tag-topic">CDC · Kafka · Debezium</span>
+          <span class="tag-topic">dbt · Spark</span>
+          <span class="tag-topic">Failure modes</span>
+          <span class="tag-topic">Orchestration</span>
+          <span class="tag-topic">AI/ML workflows</span>
+        </div>
+      </div>
+      <div class="flex-shrink-0 text-white/20 mt-1">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+      </div>
+    </div>
+  </a>
+
+  <!-- SECTION: TOOLS -->
+  <div class="mb-3 anim" style="animation-delay:.12s">
+    <div class="flex items-center gap-3 mb-4">
+      <span class="mono text-[9px] text-amber-400/70 tracking-widest">PART 2</span>
+      <div class="path-line"></div>
+      <span class="mono text-[9px] text-white/20 tracking-widest">TOOLS & IMPLEMENTATION</span>
+    </div>
+  </div>
+
+  <!-- Card 03 -->
+  <a href="03-toolstack.html" class="card-link c3 p-6 mb-8 anim" style="animation-delay:.14s">
+    <div class="flex items-start gap-4">
+      <div class="flex-shrink-0 w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
+        <span class="mono text-amber-400 text-[13px] font-medium">03</span>
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-2 mb-1 flex-wrap">
+          <h2 class="text-[16px] font-semibold text-white">Toolstack — POC to Production</h2>
+          <span class="badge bg-amber-900/50 text-amber-300 border border-amber-700/40">Practical</span>
+        </div>
+        <p class="text-white/40 text-[13px] leading-relaxed mb-3">
+          เครื่องมือทุก layer แบ่งเป็น 2 track ชัดเจน: POC สำหรับทดสอบเร็ว และ Production สำหรับ scale จริง
+          พร้อม cost estimate รายเดือนและ migration timeline 3 phases จาก $0 ถึง $15k/month
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <span class="tag-topic">Kafka · Airbyte · Fivetran</span>
+          <span class="tag-topic">dbt · Spark · BigQuery</span>
+          <span class="tag-topic">LangChain · Pinecone</span>
+          <span class="tag-topic">Migration timeline</span>
+          <span class="tag-topic">Cost estimate</span>
+        </div>
+      </div>
+      <div class="flex-shrink-0 text-white/20 mt-1">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+      </div>
+    </div>
+  </a>
+
+  <!-- SECTION: ARCHITECTURE -->
+  <div class="mb-3 anim" style="animation-delay:.16s">
+    <div class="flex items-center gap-3 mb-4">
+      <span class="mono text-[9px] text-violet-400/70 tracking-widest">PART 3</span>
+      <div class="path-line"></div>
+      <span class="mono text-[9px] text-white/20 tracking-widest">ARCHITECTURE DESIGN</span>
+    </div>
+  </div>
+
+  <!-- Card 04 -->
+  <a href="04-dw-theory.html" class="card-link c4 p-6 mb-4 anim" style="animation-delay:.18s">
+    <div class="flex items-start gap-4">
+      <div class="flex-shrink-0 w-10 h-10 rounded-xl bg-violet-500/10 border border-violet-500/20 flex items-center justify-center">
+        <span class="mono text-violet-400 text-[13px] font-medium">04</span>
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-2 mb-1 flex-wrap">
+          <h2 class="text-[16px] font-semibold text-white">DW Architecture Theory — ทฤษฎีและ Timeline</h2>
+          <span class="badge bg-violet-900/50 text-violet-300 border border-violet-700/40">Theory</span>
+        </div>
+        <p class="text-white/40 text-[13px] leading-relaxed mb-3">
+          ทฤษฎีการออกแบบ Data Warehouse ทั้ง 9 แบบ พร้อม timeline วิวัฒนาการจาก 1990s ถึง 2026
+          ตาราง comparison ครบทุกมิติ และ decision guide ว่าเลือกแบบไหนเมื่อไหร่
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <span class="tag-topic">Inmon · Kimball · Data Vault</span>
+          <span class="tag-topic">Lambda · Kappa</span>
+          <span class="tag-topic">Lakehouse · Data Mesh</span>
+          <span class="tag-topic">Data Fabric</span>
+          <span class="tag-topic">Architecture comparison</span>
+        </div>
+      </div>
+      <div class="flex-shrink-0 text-white/20 mt-1">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+      </div>
+    </div>
+  </a>
+
+  <!-- Card 05 -->
+  <a href="05-dw-architectures.html" class="card-link c5 p-6 mb-4 anim" style="animation-delay:.20s">
+    <div class="flex items-start gap-4">
+      <div class="flex-shrink-0 w-10 h-10 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center">
+        <span class="mono text-rose-400 text-[13px] font-medium">05</span>
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-2 mb-1 flex-wrap">
+          <h2 class="text-[16px] font-semibold text-white">DW Architectures — Deep Guide (Interactive)</h2>
+          <span class="badge bg-rose-900/50 text-rose-300 border border-rose-700/40">Interactive</span>
+        </div>
+        <p class="text-white/40 text-[13px] leading-relaxed mb-3">
+          คู่มืออย่างละเอียดของ Inmon, Kimball, Data Vault, และ Medallion Architecture
+          พร้อม code examples จริง, star schema diagram, ตัวอย่างธนาคาร/E-Commerce/ประกัน และ decision guide
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <span class="tag-topic">Star Schema diagram</span>
+          <span class="tag-topic">dbt code examples</span>
+          <span class="tag-topic">Real use cases</span>
+          <span class="tag-topic">Hub · Link · Satellite</span>
+          <span class="tag-topic">Bronze · Silver · Gold</span>
+        </div>
+      </div>
+      <div class="flex-shrink-0 text-white/20 mt-1">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+      </div>
+    </div>
+  </a>
+
+  <!-- Card 06 -->
+  <a href="06-edw-datamart.html" class="card-link c6 p-6 mb-12 anim" style="animation-delay:.22s">
+    <div class="flex items-start gap-4">
+      <div class="flex-shrink-0 w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center">
+        <span class="mono text-orange-400 text-[13px] font-medium">06</span>
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-2 mb-1 flex-wrap">
+          <h2 class="text-[16px] font-semibold text-white">EDW → Data Mart — Design Principles</h2>
+          <span class="badge bg-orange-900/50 text-orange-300 border border-orange-700/40">Advanced</span>
+        </div>
+        <p class="text-white/40 text-[13px] leading-relaxed mb-3">
+          หลักการออกแบบ Data Mart จาก EDW อย่างละเอียด: View vs Table vs Materialized View,
+          Star Schema design, Conformed Dimensions, SCD Types, dbt layer patterns,
+          Anti-patterns ที่ห้ามทำ และ 10 Best Practice Rules
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <span class="tag-topic">Staging · Intermediate · Mart</span>
+          <span class="tag-topic">Materialization strategy</span>
+          <span class="tag-topic">Conformed dimensions</span>
+          <span class="tag-topic">SCD Type 2</span>
+          <span class="tag-topic">Anti-patterns</span>
+          <span class="tag-topic">dbt best practice</span>
+        </div>
+      </div>
+      <div class="flex-shrink-0 text-white/20 mt-1">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+      </div>
+    </div>
+  </a>
+
+  <!-- OVERVIEW CARDS (small) -->
+  <div class="anim" style="animation-delay:.24s">
+    <div class="flex items-center gap-3 mb-5">
+      <div class="path-line" style="background:linear-gradient(90deg,rgba(255,255,255,.08),transparent)"></div>
+      <span class="mono text-[9px] text-white/20 tracking-widest whitespace-nowrap">COVERAGE OVERVIEW</span>
+      <div class="path-line" style="background:linear-gradient(270deg,rgba(255,255,255,.08),transparent)"></div>
+    </div>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-12">
+      <div class="bg-white/2 border border-white/6 rounded-xl p-4 text-center">
+        <div class="text-[26px] font-semibold text-blue-400 mb-1">6</div>
+        <div class="mono text-[10px] text-white/30">Guides</div>
+      </div>
+      <div class="bg-white/2 border border-white/6 rounded-xl p-4 text-center">
+        <div class="text-[26px] font-semibold text-teal-400 mb-1">9</div>
+        <div class="mono text-[10px] text-white/30">Architectures</div>
+      </div>
+      <div class="bg-white/2 border border-white/6 rounded-xl p-4 text-center">
+        <div class="text-[26px] font-semibold text-amber-400 mb-1">40+</div>
+        <div class="mono text-[10px] text-white/30">Tools covered</div>
+      </div>
+      <div class="bg-white/2 border border-white/6 rounded-xl p-4 text-center">
+        <div class="text-[26px] font-semibold text-rose-400 mb-1">15+</div>
+        <div class="mono text-[10px] text-white/30">Real examples</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="text-center anim" style="animation-delay:.26s">
+    <div class="border-t border-white/6 pt-8">
+      <div class="inline-flex items-center gap-3 mb-4">
+        <div class="w-1.5 h-1.5 rounded-full bg-blue-400"></div>
+        <span class="mono text-white/30 text-[10px] tracking-widest">TH8 DECISION INTELLIGENCE</span>
+        <div class="w-1.5 h-1.5 rounded-full bg-blue-400"></div>
+      </div>
+      <p class="text-white/20 text-[12px]">Data Engineering Knowledge Base · 2026 · สำหรับทีม Data Engineering ไทย</p>
+    </div>
+  </div>
+
+</div>
+</body>
+</html>

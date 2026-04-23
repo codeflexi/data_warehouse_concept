@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Engineering Toolstack — POC to Production</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; }
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: #0a0d12;
+  color: #cbd5e1;
+  margin: 0;
+}
+.mono { font-family: 'DM Mono', monospace; }
+
+/* Subtle dot grid */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0;
+  background-image: radial-gradient(circle, rgba(255,255,255,.04) 1px, transparent 1px);
+  background-size: 28px 28px;
+  pointer-events: none;
+}
+
+.rel { position: relative; z-index: 1; }
+
+@keyframes fadeUp {
+  from { opacity:0; transform:translateY(18px); }
+  to   { opacity:1; transform:translateY(0); }
+}
+@keyframes shimmer {
+  0%   { background-position: -400px 0; }
+  100% { background-position:  400px 0; }
+}
+
+.anim { opacity:0; animation: fadeUp .5s ease forwards; }
+
+/* Tool card */
+.tool-card {
+  transition: transform .18s ease, box-shadow .18s ease;
+  cursor: default;
+}
+.tool-card:hover {
+  transform: translateY(-2px);
+}
+
+/* POC → PROD badge */
+.poc-badge  { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:.06em; }
+.prod-badge { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:.06em; }
+
+/* Stage pill */
+.stage-dot { width:6px; height:6px; border-radius:50%; display:inline-block; flex-shrink:0; }
+
+/* Readiness bar */
+.rbar { height:3px; border-radius:2px; overflow:hidden; background:rgba(255,255,255,.07); }
+.rbar-fill { height:100%; border-radius:2px; }
+
+/* Section line */
+.sec-line {
+  display:flex; align-items:center; gap:10px;
+  font-family:'DM Mono',monospace; font-size:9px;
+  letter-spacing:.1em; text-transform:uppercase; color:#334155;
+  margin-bottom:14px;
+}
+.sec-line::after { content:''; flex:1; height:.5px; background:#1a2332; }
+
+/* Layer header bar */
+.lhdr {
+  display:flex; align-items:center; gap:10px;
+  padding:10px 14px; border-radius:10px 10px 0 0;
+  margin-bottom:0;
+}
+
+/* Comparison table row */
+.cmp-row { display:grid; grid-template-columns:140px 1fr 1fr; gap:0; }
+.cmp-row + .cmp-row { border-top:.5px solid #1a2332; }
+
+/* Tooltip-style note */
+.note-chip {
+  display:inline-flex; align-items:center; gap:4px;
+  font-family:'DM Mono',monospace; font-size:9px;
+  padding:2px 7px; border-radius:4px;
+}
+
+.matrix-cell {
+  padding:8px 10px; font-size:11px; line-height:1.45; color:#64748b;
+  border-right:.5px solid #1a2332;
+}
+.matrix-cell:last-child { border-right:none; }
+.matrix-cell b { font-weight:500; color:#94a3b8; }
+
+/* Glow variants */
+.g-blue   { box-shadow: 0 0 0 .5px rgba(59,130,246,.22), 0 4px 20px rgba(59,130,246,.06); }
+.g-teal   { box-shadow: 0 0 0 .5px rgba(20,184,166,.22), 0 4px 20px rgba(20,184,166,.06); }
+.g-amber  { box-shadow: 0 0 0 .5px rgba(245,158,11,.22), 0 4px 20px rgba(245,158,11,.06); }
+.g-violet { box-shadow: 0 0 0 .5px rgba(139,92,246,.22), 0 4px 20px rgba(139,92,246,.06); }
+.g-slate  { box-shadow: 0 0 0 .5px rgba(100,116,139,.22), 0 4px 20px rgba(100,116,139,.04); }
+.g-rose   { box-shadow: 0 0 0 .5px rgba(244,63,94,.22),   0 4px 20px rgba(244,63,94,.05); }
+</style>
+</head>
+<body class="min-h-screen py-10 px-5">
+<div id="kb-nav" style="position:sticky;top:0;z-index:999;background:rgba(11,14,22,.94);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.07);padding:9px 16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+  <a href="index.html" id="n0" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.35);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.1)">&#8592; Home</a>
+  <a href="01-lifecycle-overview.html" id="n1" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(96,165,250,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(59,130,246,.2)">01 Overview</a>
+  <a href="02-lifecycle-deep.html" id="n2" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(52,211,153,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(16,185,129,.2)">02 Deep Dive</a>
+  <a href="03-toolstack.html" id="n3" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(251,191,36,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(245,158,11,.2)">03 Toolstack</a>
+  <a href="04-dw-theory.html" id="n4" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(167,139,250,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(139,92,246,.2)">04 Theory</a>
+  <a href="05-dw-architectures.html" id="n5" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(251,113,133,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(244,63,94,.2)">05 Architectures</a>
+  <a href="06-edw-datamart.html" id="n6" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(251,146,60,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(251,146,60,.2)">06 EDW&rarr;Mart</a>
+</div>
+
+<div class="rel max-w-6xl mx-auto">
+
+<!-- ══════════════════════════════════ HEADER ══════════════════════════════════ -->
+<div class="text-center mb-12 anim" style="animation-delay:.0s">
+  <div class="inline-flex items-center gap-2 border border-slate-800 bg-slate-900/60 rounded-full px-4 py-1.5 mb-5">
+    <span class="stage-dot bg-emerald-400 animate-pulse"></span>
+    <span class="mono text-slate-500 text-[10px] tracking-widest">DATA ENGINEERING TOOLSTACK · POC → PRODUCTION</span>
+  </div>
+  <h1 class="text-[34px] font-semibold text-white mb-3 tracking-tight leading-tight">
+    เครื่องมือทุก Layer<br>
+    <span class="text-blue-400">จาก POC สู่ Production</span>
+  </h1>
+  <p class="text-slate-500 text-[13px] max-w-lg mx-auto leading-relaxed">
+    แต่ละ layer มี 2 track — <span class="text-slate-300 font-medium">POC</span> สำหรับทดสอบเร็ว และ <span class="text-slate-300 font-medium">Production</span> สำหรับ scale จริง<br>เลือกให้ตรง stage และ team size
+  </p>
+
+  <!-- Legend -->
+  <div class="flex items-center justify-center gap-6 mt-5 flex-wrap">
+    <div class="flex items-center gap-2">
+      <div class="w-2 h-2 rounded-full bg-sky-400"></div>
+      <span class="text-[11px] text-slate-500">POC / Prototype</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <div class="w-2 h-2 rounded-full bg-emerald-400"></div>
+      <span class="text-[11px] text-slate-500">Production-ready</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <div class="w-2 h-2 rounded-sm bg-amber-400"></div>
+      <span class="text-[11px] text-slate-500">Managed / Cloud</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <div class="w-2 h-2 rounded-full border border-slate-600"></div>
+      <span class="text-[11px] text-slate-500">Open Source</span>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════ LAYER 1: INGESTION ══════════════════════════════════ -->
+<div class="mb-8 anim" style="animation-delay:.05s">
+  <div class="sec-line">
+    <svg class="w-3.5 h-3.5 text-blue-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+    Layer 01 — Ingestion
+  </div>
+
+  <div class="border border-slate-800 rounded-xl overflow-hidden g-blue">
+    <!-- header -->
+    <div class="lhdr bg-blue-950/40 border-b border-slate-800">
+      <div class="w-7 h-7 rounded-lg bg-blue-500/15 border border-blue-500/20 flex items-center justify-center flex-shrink-0">
+        <svg class="w-4 h-4 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+      </div>
+      <div class="flex-1">
+        <div class="mono text-[9px] text-blue-500/70 tracking-widest mb-0.5">INGESTION LAYER</div>
+        <div class="text-[13px] font-medium text-blue-200">ดึงข้อมูลจากทุกแหล่งเข้าระบบ — Batch, Streaming, CDC, Webhook</div>
+      </div>
+    </div>
+
+    <!-- Tool grid -->
+    <div class="p-4 bg-slate-900/40">
+      <div class="grid grid-cols-3 gap-3 mb-4">
+
+        <!-- Streaming -->
+        <div class="tool-card border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/60 border-b border-slate-800 flex items-center justify-between">
+            <span class="mono text-[10px] text-slate-400 tracking-wider">STREAMING</span>
+            <div class="flex gap-1">
+              <span class="stage-dot bg-sky-400" title="POC"></span>
+              <span class="stage-dot bg-emerald-400" title="Prod"></span>
+            </div>
+          </div>
+          <div class="p-3 space-y-2">
+            <!-- POC -->
+            <div class="rounded-lg p-2.5 border border-sky-900/40 bg-sky-950/20">
+              <div class="flex items-center gap-1.5 mb-1.5">
+                <span class="stage-dot bg-sky-400"></span>
+                <span class="mono text-[9px] text-sky-500 tracking-wide">POC</span>
+              </div>
+              <div class="font-medium text-[12px] text-slate-200 mb-1">Redpanda</div>
+              <div class="text-[11px] text-slate-500 leading-relaxed mb-2">Kafka-compatible, รัน Docker เดียวได้ ไม่ต้อง Zookeeper — เริ่มทดสอบใน 10 นาที</div>
+              <div class="rbar"><div class="rbar-fill bg-sky-500" style="width:55%"></div></div>
+              <div class="flex justify-between mt-1">
+                <span class="mono text-[9px] text-slate-600">complexity</span>
+                <span class="mono text-[9px] text-sky-500">Low</span>
+              </div>
+              <div class="flex flex-wrap gap-1 mt-2">
+                <span class="note-chip border border-slate-700 text-slate-500">Open Source</span>
+                <span class="note-chip border border-sky-800/40 text-sky-500/70">Docker-first</span>
+              </div>
+            </div>
+            <!-- PROD -->
+            <div class="rounded-lg p-2.5 border border-emerald-900/40 bg-emerald-950/20">
+              <div class="flex items-center gap-1.5 mb-1.5">
+                <span class="stage-dot bg-emerald-400"></span>
+                <span class="mono text-[9px] text-emerald-500 tracking-wide">PRODUCTION</span>
+              </div>
+              <div class="font-medium text-[12px] text-slate-200 mb-1">Apache Kafka + MSK</div>
+              <div class="text-[11px] text-slate-500 leading-relaxed mb-2">Kafka บน AWS MSK (managed) — throughput สูง, replication ครบ, multi-AZ ไม่ down</div>
+              <div class="rbar"><div class="rbar-fill bg-emerald-500" style="width:95%"></div></div>
+              <div class="flex justify-between mt-1">
+                <span class="mono text-[9px] text-slate-600">production-readiness</span>
+                <span class="mono text-[9px] text-emerald-500">High</span>
+              </div>
+              <div class="flex flex-wrap gap-1 mt-2">
+                <span class="note-chip border border-amber-800/40 text-amber-500/70">Managed</span>
+                <span class="note-chip border border-slate-700 text-slate-500">Multi-AZ</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CDC -->
+        <div class="tool-card border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/60 border-b border-slate-800 flex items-center justify-between">
+            <span class="mono text-[10px] text-slate-400 tracking-wider">CDC / REPLICATION</span>
+            <div class="flex gap-1">
+              <span class="stage-dot bg-sky-400"></span>
+              <span class="stage-dot bg-emerald-400"></span>
+            </div>
+          </div>
+          <div class="p-3 space-y-2">
+            <div class="rounded-lg p-2.5 border border-sky-900/40 bg-sky-950/20">
+              <div class="flex items-center gap-1.5 mb-1.5">
+                <span class="stage-dot bg-sky-400"></span>
+                <span class="mono text-[9px] text-sky-500 tracking-wide">POC</span>
+              </div>
+              <div class="font-medium text-[12px] text-slate-200 mb-1">Airbyte (self-hosted)</div>
+              <div class="text-[11px] text-slate-500 leading-relaxed mb-2">300+ connectors พร้อมใช้, UI ดี, ตั้ง sync จาก Shopee DB ถึง warehouse ใน 30 นาที</div>
+              <div class="rbar"><div class="rbar-fill bg-sky-500" style="width:50%"></div></div>
+              <div class="flex justify-between mt-1"><span class="mono text-[9px] text-slate-600">complexity</span><span class="mono text-[9px] text-sky-500">Low</span></div>
+              <div class="flex flex-wrap gap-1 mt-2">
+                <span class="note-chip border border-slate-700 text-slate-500">Open Source</span>
+                <span class="note-chip border border-sky-800/40 text-sky-500/70">UI-driven</span>
+              </div>
+            </div>
+            <div class="rounded-lg p-2.5 border border-emerald-900/40 bg-emerald-950/20">
+              <div class="flex items-center gap-1.5 mb-1.5">
+                <span class="stage-dot bg-emerald-400"></span>
+                <span class="mono text-[9px] text-emerald-500 tracking-wide">PRODUCTION</span>
+              </div>
+              <div class="font-medium text-[12px] text-slate-200 mb-1">Debezium + Fivetran</div>
+              <div class="text-[11px] text-slate-500 leading-relaxed mb-2">Debezium สำหรับ MySQL/Postgres CDC แบบ row-level, Fivetran สำหรับ SaaS connectors ที่ critical</div>
+              <div class="rbar"><div class="rbar-fill bg-emerald-500" style="width:90%"></div></div>
+              <div class="flex justify-between mt-1"><span class="mono text-[9px] text-slate-600">production-readiness</span><span class="mono text-[9px] text-emerald-500">High</span></div>
+              <div class="flex flex-wrap gap-1 mt-2">
+                <span class="note-chip border border-slate-700 text-slate-500">Open Source</span>
+                <span class="note-chip border border-amber-800/40 text-amber-500/70">Managed</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Batch / API -->
+        <div class="tool-card border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/60 border-b border-slate-800 flex items-center justify-between">
+            <span class="mono text-[10px] text-slate-400 tracking-wider">BATCH / API</span>
+            <div class="flex gap-1">
+              <span class="stage-dot bg-sky-400"></span>
+              <span class="stage-dot bg-emerald-400"></span>
+            </div>
+          </div>
+          <div class="p-3 space-y-2">
+            <div class="rounded-lg p-2.5 border border-sky-900/40 bg-sky-950/20">
+              <div class="flex items-center gap-1.5 mb-1.5">
+                <span class="stage-dot bg-sky-400"></span>
+                <span class="mono text-[9px] text-sky-500 tracking-wide">POC</span>
+              </div>
+              <div class="font-medium text-[12px] text-slate-200 mb-1">Python + requests + cron</div>
+              <div class="text-[11px] text-slate-500 leading-relaxed mb-2">script ดึง API marketplace ด้วย httpx + schedule library รัน cron job บน EC2 เดียว</div>
+              <div class="rbar"><div class="rbar-fill bg-sky-500" style="width:35%"></div></div>
+              <div class="flex justify-between mt-1"><span class="mono text-[9px] text-slate-600">complexity</span><span class="mono text-[9px] text-sky-500">Very Low</span></div>
+              <div class="flex flex-wrap gap-1 mt-2">
+                <span class="note-chip border border-slate-700 text-slate-500">Flexible</span>
+                <span class="note-chip border border-sky-800/40 text-sky-500/70">Fast start</span>
+              </div>
+            </div>
+            <div class="rounded-lg p-2.5 border border-emerald-900/40 bg-emerald-950/20">
+              <div class="flex items-center gap-1.5 mb-1.5">
+                <span class="stage-dot bg-emerald-400"></span>
+                <span class="mono text-[9px] text-emerald-500 tracking-wide">PRODUCTION</span>
+              </div>
+              <div class="font-medium text-[12px] text-slate-200 mb-1">AWS Glue + Kinesis</div>
+              <div class="text-[11px] text-slate-500 leading-relaxed mb-2">Glue สำหรับ batch ETL serverless, Kinesis สำหรับ streaming ingest เมื่อ volume สูง</div>
+              <div class="rbar"><div class="rbar-fill bg-emerald-500" style="width:88%"></div></div>
+              <div class="flex justify-between mt-1"><span class="mono text-[9px] text-slate-600">production-readiness</span><span class="mono text-[9px] text-emerald-500">High</span></div>
+              <div class="flex flex-wrap gap-1 mt-2">
+                <span class="note-chip border border-amber-800/40 text-amber-500/70">Serverless</span>
+                <span class="note-chip border border-amber-800/40 text-amber-500/70">Managed</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ecommerce note -->
+      <div class="bg-blue-950/20 border border-blue-900/30 rounded-lg p-3 flex items-start gap-3">
+        <svg class="w-4 h-4 text-blue-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5a.75.75 0 01.75-.75h3a.75.75 0 01.75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349m-16.5 11.65V9.35m0 0a3.001 3.001 0 003.75-.615A2.993 2.993 0 009.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 002.25 1.016 2.993 2.993 0 002.25-1.016 3.001 3.001 0 003.75.614m-16.5 0a3.004 3.004 0 01-.621-4.72L4.318 3.44A1.5 1.5 0 015.378 3h13.243a1.5 1.5 0 011.06.44l1.19 1.189a3 3 0 01-.621 4.72m-13.5 8.65h3.75a.75.75 0 00.75-.75V13.5a.75.75 0 00-.75-.75H6.75a.75.75 0 00-.75.75v3.75c0 .415.336.75.75.75z"/></svg>
+        <div>
+          <span class="mono text-[9px] text-blue-500/70 tracking-wider">E-COMMERCE RECOMMENDED PATH</span>
+          <p class="text-[11px] text-slate-500 mt-1 leading-relaxed"><strong class="text-slate-300 font-medium">เริ่ม:</strong> Airbyte self-hosted (sync ERP + marketplace) + Python scripts (API connectors) → <strong class="text-slate-300 font-medium">Scale:</strong> Debezium (order DB CDC) + MSK Kafka (order events) + Fivetran (SaaS sources)</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════ LAYER 2: TRANSFORMATION ══════════════════════════════════ -->
+<div class="mb-8 anim" style="animation-delay:.08s">
+  <div class="sec-line">
+    <svg class="w-3.5 h-3.5 text-teal-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3M14.25 3.104c.251.023.501.05.75.082M19.8 15.3l-1.57.393A9.065 9.065 0 0112 15a9.065 9.065 0 00-6.23-.693L5 14.5m14.8.8l1.402 1.402c1.232 1.232.65 3.318-1.067 3.611A48.309 48.309 0 0112 21c-2.773 0-5.491-.235-8.135-.687-1.718-.293-2.3-2.379-1.067-3.61L5 14.5"/></svg>
+    Layer 02 — Transformation
+  </div>
+
+  <div class="border border-slate-800 rounded-xl overflow-hidden g-teal">
+    <div class="lhdr bg-teal-950/40 border-b border-slate-800">
+      <div class="w-7 h-7 rounded-lg bg-teal-500/15 border border-teal-500/20 flex items-center justify-center flex-shrink-0">
+        <svg class="w-4 h-4 text-teal-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9.75 3.104v5.714a2.25 2.25 0 01-.659 1.591L5 14.5M9.75 3.104c-.251.023-.501.05-.75.082m.75-.082a24.301 24.301 0 014.5 0m0 0v5.714c0 .597.237 1.17.659 1.591L19.8 15.3"/></svg>
+      </div>
+      <div class="flex-1">
+        <div class="mono text-[9px] text-teal-500/70 tracking-widest mb-0.5">TRANSFORMATION LAYER</div>
+        <div class="text-[13px] font-medium text-teal-200">Clean, model, validate — Trust ถูกสร้างที่นี่</div>
+      </div>
+    </div>
+    <div class="p-4 bg-slate-900/40">
+      <div class="grid grid-cols-3 gap-3 mb-4">
+
+        <!-- Modeling -->
+        <div class="tool-card border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/60 border-b border-slate-800 flex items-center justify-between">
+            <span class="mono text-[10px] text-slate-400 tracking-wider">DATA MODELING</span>
+            <div class="flex gap-1"><span class="stage-dot bg-sky-400"></span><span class="stage-dot bg-emerald-400"></span></div>
+          </div>
+          <div class="p-3 space-y-2">
+            <div class="rounded-lg p-2.5 border border-sky-900/40 bg-sky-950/20">
+              <div class="flex items-center gap-1.5 mb-1.5"><span class="stage-dot bg-sky-400"></span><span class="mono text-[9px] text-sky-500 tracking-wide">POC</span></div>
+              <div class="font-medium text-[12px] text-slate-200 mb-1">dbt Core + DuckDB</div>
+              <div class="text-[11px] text-slate-500 leading-relaxed mb-2">dbt model บน DuckDB ใช้ local ไม่ต้องมี cloud warehouse — iterate เร็ว, cost ศูนย์</div>
+              <div class="rbar"><div class="rbar-fill bg-sky-500" style="width:45%"></div></div>
+              <div class="flex justify-between mt-1"><span class="mono text-[9px] text-slate-600">complexity</span><span class="mono text-[9px] text-sky-500">Low</span></div>
+              <div class="flex flex-wrap gap-1 mt-2">
+                <span class="note-chip border border-slate-700 text-slate-500">Free</span>
+                <span class="note-chip border border-sky-800/40 text-sky-500/70">Local-first</span>
+              </div>
+            </div>
+            <div class="rounded-lg p-2.5 border border-emerald-900/40 bg-emerald-950/20">
+              <div class="flex items-center gap-1.5 mb-1.5"><span class="stage-dot bg-emerald-400"></span><span class="mono text-[9px] text-emerald-500 tracking-wide">PRODUCTION</span></div>
+              <div class="font-medium text-[12px] text-slate-200 mb-1">dbt Cloud + BigQuery</div>
+              <div class="text-[11px] text-slate-500 leading-relaxed mb-2">dbt Cloud สำหรับ CI/CD, scheduling, docs, lineage — BigQuery สำหรับ scale warehouse จริง</div>
+              <div class="rbar"><div class="rbar-fill bg-emerald-500" style="width:92%"></div></div>
+              <div class="flex justify-between mt-1"><span class="mono text-[9px] text-slate-600">production-readiness</span><span class="mono text-[9px] text-emerald-500">High</span></div>
+              <div class="flex flex-wrap gap-1 mt-2">
+                <span class="note-chip border border-amber-800/40 text-amber-500/70">Managed</span>
+                <span class="note-chip border border-slate-700 text-slate-500">Version controlled</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Large-scale processing -->
+        <div class="tool-card border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/60 border-b border-slate-800 flex items-center justify-between">
+            <span class="mono text-[10px] text-slate-400 tracking-wider">LARGE-SCALE PROCESSING</span>
+            <div class="flex gap-1"><span class="stage-dot bg-sky-400"></span><span class="stage-dot bg-emerald-400"></span></div>
+          </div>
+          <div class="p-3 space-y-2">
+            <div class="rounded-lg p-2.5 border border-sky-900/40 bg-sky-950/20">
+              <div class="flex items-center gap-1.5 mb-1.5"><span class="stage-dot bg-sky-400"></span><span class="mono text-[9px] text-sky-500 tracking-wide">POC</span></div>
+              <div class="font-medium text-[12px] text-slate-200 mb-1">Polars + Pandas</div>
+              <div class="text-[11px] text-slate-500 leading-relaxed mb-2">Polars เร็วกว่า Pandas 10-50x บน single machine — เหมาะกับ dataset ≤ 50GB</div>
+              <div class="rbar"><div class="rbar-fill bg-sky-500" style="width:42%"></div></div>
+              <div class="flex justify-between mt-1"><span class="mono text-[9px] text-slate-600">complexity</span><span class="mono text-[9px] text-sky-500">Low</span></div>
+              <div class="flex flex-wrap gap-1 mt-2">
+                <span class="note-chip border border-slate-700 text-slate-500">Python-native</span>
+                <span class="note-chip border border-sky-800/40 text-sky-500/70">Fast</span>
+              </div>
+            </div>
+            <div class="rounded-lg p-2.5 border border-emerald-900/40 bg-emerald-950/20">
+              <div class="flex items-center gap-1.5 mb-1.5"><span class="stage-dot bg-emerald-400"></span><span class="mono text-[9px] text-emerald-500 tracking-wide">PRODUCTION</span></div>
+              <div class="font-medium text-[12px] text-slate-200 mb-1">Apache Spark + Databricks</div>
+              <div class="text-[11px] text-slate-500 leading-relaxed mb-2">Databricks managed Spark — process clickstream TB, Delta Lake, auto-scaling cluster</div>
+              <div class="rbar"><div class="rbar-fill bg-emerald-500" style="width:94%"></div></div>
+              <div class="flex justify-between mt-1"><span class="mono text-[9px] text-slate-600">production-readiness</span><span class="mono text-[9px] text-emerald-500">Very High</span></div>
+              <div class="flex flex-wrap gap-1 mt-2">
+                <span class="note-chip border border-amber-800/40 text-amber-500/70">Managed</span>
+                <span class="note-chip border border-slate-700 text-slate-500">Auto-scale</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Data Quality -->
+        <div class="tool-card border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/60 border-b border-slate-800 flex items-center justify-between">
+            <span class="mono text-[10px] text-slate-400 tracking-wider">DATA QUALITY</span>
+            <div class="flex gap-1"><span class="stage-dot bg-sky-400"></span><span class="stage-dot bg-emerald-400"></span></div>
+          </div>
+          <div class="p-3 space-y-2">
+            <div class="rounded-lg p-2.5 border border-sky-900/40 bg-sky-950/20">
+              <div class="flex items-center gap-1.5 mb-1.5"><span class="stage-dot bg-sky-400"></span><span class="mono text-[9px] text-sky-500 tracking-wide">POC</span></div>
+              <div class="font-medium text-[12px] text-slate-200 mb-1">dbt tests + Great Expectations</div>
+              <div class="text-[11px] text-slate-500 leading-relaxed mb-2">dbt schema tests (not_null, unique) + GE สำหรับ custom rule เช่น order_amount &gt; 0</div>
+              <div class="rbar"><div class="rbar-fill bg-sky-500" style="width:55%"></div></div>
+              <div class="flex justify-between mt-1"><span class="mono text-[9px] text-slate-600">complexity</span><span class="mono text-[9px] text-sky-500">Medium</span></div>
+              <div class="flex flex-wrap gap-1 mt-2">
+                <span class="note-chip border border-slate-700 text-slate-500">Open Source</span>
+              </div>
+            </div>
+            <div class="rounded-lg p-2.5 border border-emerald-900/40 bg-emerald-950/20">
+              <div class="flex items-center gap-1.5 mb-1.5"><span class="stage-dot bg-emerald-400"></span><span class="mono text-[9px] text-emerald-500 tracking-wide">PRODUCTION</span></div>
+              <div class="font-medium text-[12px] text-slate-200 mb-1">Monte Carlo + Soda</div>
+              <div class="text-[11px] text-slate-500 leading-relaxed mb-2">Monte Carlo anomaly detection อัตโนมัติ, Soda สำหรับ data contract enforcement + alert</div>
+              <div class="rbar"><div class="rbar-fill bg-emerald-500" style="width:89%"></div></div>
+              <div class="flex justify-between mt-1"><span class="mono text-[9px] text-slate-600">production-readiness</span><span class="mono text-[9px] text-emerald-500">High</span></div>
+              <div class="flex flex-wrap gap-1 mt-2">
+                <span class="note-chip border border-amber-800/40 text-amber-500/70">ML-powered</span>
+                <span class="note-chip border border-amber-800/40 text-amber-500/70">Managed</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+      <div class="bg-teal-950/20 border border-teal-900/30 rounded-lg p-3 flex items-start gap-3">
+        <svg class="w-4 h-4 text-teal-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5a.75.75 0 01.75-.75h3a.75.75 0 01.75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64"/></svg>
+        <div>
+          <span class="mono text-[9px] text-teal-500/70 tracking-wider">E-COMMERCE RECOMMENDED PATH</span>
+          <p class="text-[11px] text-slate-500 mt-1 leading-relaxed"><strong class="text-slate-300 font-medium">เริ่ม:</strong> dbt Core + DuckDB (model order + margin) + dbt tests (not_null, unique) → <strong class="text-slate-300 font-medium">Scale:</strong> dbt Cloud + BigQuery + Monte Carlo observability + Databricks สำหรับ clickstream</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════ LAYER 3: STORAGE ══════════════════════════════════ -->
+<div class="mb-8 anim" style="animation-delay:.11s">
+  <div class="sec-line">
+    <svg class="w-3.5 h-3.5 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 5.625c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125"/></svg>
+    Layer 03 — Storage Strategy
+  </div>
+
+  <div class="border border-slate-800 rounded-xl overflow-hidden g-slate">
+    <div class="lhdr bg-slate-800/50 border-b border-slate-800">
+      <div class="w-7 h-7 rounded-lg bg-slate-600/20 border border-slate-600/30 flex items-center justify-center flex-shrink-0">
+        <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 5.625c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125"/></svg>
+      </div>
+      <div class="flex-1">
+        <div class="mono text-[9px] text-slate-500/70 tracking-widest mb-0.5">STORAGE LAYER — STRATEGIC DECISION</div>
+        <div class="text-[13px] font-medium text-slate-300">Lake · Warehouse · Lakehouse · Vector DB — เลือกให้ตรง use case</div>
+      </div>
+    </div>
+    <div class="p-4 bg-slate-900/40">
+      <!-- comparison matrix -->
+      <div class="border border-slate-800 rounded-xl overflow-hidden mb-4">
+        <!-- header row -->
+        <div class="cmp-row bg-slate-800/60">
+          <div class="matrix-cell border-r border-slate-800 font-medium text-slate-400 text-[10px] mono tracking-wider py-2">OPTION</div>
+          <div class="matrix-cell font-medium text-sky-400 text-[10px] mono tracking-wider py-2 flex items-center gap-1.5"><span class="stage-dot bg-sky-400"></span> POC / PROTOTYPE</div>
+          <div class="matrix-cell font-medium text-emerald-400 text-[10px] mono tracking-wider py-2 flex items-center gap-1.5"><span class="stage-dot bg-emerald-400"></span> PRODUCTION</div>
+        </div>
+        <!-- rows -->
+        <div class="cmp-row">
+          <div class="matrix-cell font-medium text-blue-300">Data Lake<br><span class="text-slate-600 text-[10px]">Raw, unstructured</span></div>
+          <div class="matrix-cell"><b>MinIO</b> (self-hosted S3-compatible) — รัน Docker เดียว, ทดสอบ pipeline ก่อน commit cloud</div>
+          <div class="matrix-cell"><b>AWS S3 / GCS</b> — ราคาถูก, reliable, integrate กับ Spark/Glue/Databricks ได้ทันที</div>
+        </div>
+        <div class="cmp-row">
+          <div class="matrix-cell font-medium text-teal-300">Data Warehouse<br><span class="text-slate-600 text-[10px]">SQL, structured, BI</span></div>
+          <div class="matrix-cell"><b>DuckDB</b> — in-process, ไม่ต้องตั้ง server, query Parquet file โดยตรง, เร็วมาก</div>
+          <div class="matrix-cell"><b>BigQuery / Snowflake</b> — serverless, scale อัตโนมัติ, pay-per-query, BI tool integration</div>
+        </div>
+        <div class="cmp-row">
+          <div class="matrix-cell font-medium text-slate-300">Lakehouse<br><span class="text-slate-600 text-[10px]">Raw + ML ที่เดียว</span></div>
+          <div class="matrix-cell"><b>Databricks Community</b> — free tier, ทดสอบ notebook + Delta table ก่อน commit workspace</div>
+          <div class="matrix-cell"><b>Databricks Workspace</b> — managed Spark, Unity Catalog, Delta Lake, ML workflow</div>
+        </div>
+        <div class="cmp-row">
+          <div class="matrix-cell font-medium text-violet-300">Vector DB<br><span class="text-slate-600 text-[10px]">Embeddings, AI search</span></div>
+          <div class="matrix-cell"><b>Chroma</b> (local) — ติดตั้ง pip เดียว, embed product catalogue ทดสอบ RAG ได้ใน 1 ชม.</div>
+          <div class="matrix-cell"><b>Pinecone / Weaviate Cloud</b> — managed, low-latency ANN search, scaling อัตโนมัติ</div>
+        </div>
+        <div class="cmp-row">
+          <div class="matrix-cell font-medium text-amber-300">Open Table Format<br><span class="text-slate-600 text-[10px]">Vendor-agnostic</span></div>
+          <div class="matrix-cell"><b>Delta Lake local</b> — ใช้กับ Polars/DuckDB ทดสอบ time travel, schema evolution</div>
+          <div class="matrix-cell"><b>Apache Iceberg + Nessie</b> — multi-engine (Spark, Flink, Trino), catalog versioning</div>
+        </div>
+      </div>
+      <div class="bg-slate-800/30 border border-slate-700/30 rounded-lg p-3 flex items-start gap-3">
+        <svg class="w-4 h-4 text-slate-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18v-5.25m0 0a6.01 6.01 0 001.5-.189m-1.5.189a6.01 6.01 0 01-1.5-.189m3.75 7.478a12.06 12.06 0 01-4.5 0m3.75 2.383a14.406 14.406 0 01-3 0M14.25 18v-.192c0-.983.658-1.823 1.508-2.316a7.5 7.5 0 10-7.517 0c.85.493 1.509 1.333 1.509 2.316V18"/></svg>
+        <div>
+          <span class="mono text-[9px] text-slate-500/70 tracking-wider">E-COMMERCE RECOMMENDED PATH</span>
+          <p class="text-[11px] text-slate-500 mt-1 leading-relaxed"><strong class="text-slate-300 font-medium">เริ่ม:</strong> DuckDB (order + margin analysis) + MinIO (raw logs) + Chroma (product embedding POC) → <strong class="text-slate-300 font-medium">Scale:</strong> BigQuery (warehouse) + S3 (lake) + Pinecone (vector) + Delta Lake (open format)</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════ LAYER 4: SERVING ══════════════════════════════════ -->
+<div class="mb-8 anim" style="animation-delay:.14s">
+  <div class="sec-line">
+    <svg class="w-3.5 h-3.5 text-amber-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z"/></svg>
+    Layer 04 — Serving
+  </div>
+
+  <div class="border border-slate-800 rounded-xl overflow-hidden g-amber">
+    <div class="lhdr bg-amber-950/30 border-b border-slate-800">
+      <div class="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-500/20 flex items-center justify-center flex-shrink-0">
+        <svg class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 12h16.5m-16.5 3.75h16.5M3.75 19.5h16.5M5.625 4.5h12.75a1.875 1.875 0 010 3.75H5.625a1.875 1.875 0 010-3.75z"/></svg>
+      </div>
+      <div class="flex-1">
+        <div class="mono text-[9px] text-amber-500/70 tracking-widest mb-0.5">SERVING LAYER</div>
+        <div class="text-[13px] font-medium text-amber-200">ข้อมูลต้องถึงมือคนที่ใช้ — BI, API, Feature Store, Semantic Layer</div>
+      </div>
+    </div>
+    <div class="p-4 bg-slate-900/40">
+      <div class="grid grid-cols-4 gap-3 mb-4">
+
+        <!-- BI / Dashboard -->
+        <div class="tool-card border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/60 border-b border-slate-800"><span class="mono text-[10px] text-slate-400 tracking-wider">BI / DASHBOARD</span></div>
+          <div class="p-3 space-y-2">
+            <div class="rounded-lg p-2.5 border border-sky-900/40 bg-sky-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-sky-400"></span><span class="mono text-[9px] text-sky-500">POC</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">Metabase</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">open source, ต่อ DB ตรง, drag-drop chart ไม่ต้องเขียน SQL, ตั้งได้ใน 20 นาที</div>
+              <div class="flex flex-wrap gap-1 mt-2"><span class="note-chip border border-slate-700 text-slate-500">Free</span><span class="note-chip border border-sky-800/40 text-sky-500/70">No-code</span></div>
+            </div>
+            <div class="rounded-lg p-2.5 border border-emerald-900/40 bg-emerald-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-emerald-400"></span><span class="mono text-[9px] text-emerald-500">PROD</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">Looker / Superset</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">Looker มี semantic layer (LookML), Superset open source scale ได้ดี, row-level security</div>
+              <div class="flex flex-wrap gap-1 mt-2"><span class="note-chip border border-amber-800/40 text-amber-500/70">Enterprise</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- API / Data Access -->
+        <div class="tool-card border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/60 border-b border-slate-800"><span class="mono text-[10px] text-slate-400 tracking-wider">API / DATA ACCESS</span></div>
+          <div class="p-3 space-y-2">
+            <div class="rounded-lg p-2.5 border border-sky-900/40 bg-sky-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-sky-400"></span><span class="mono text-[9px] text-sky-500">POC</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">FastAPI + SQLModel</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">สร้าง REST endpoint expose order data ให้ CS/WMS — auto OpenAPI docs, ตั้งได้ใน 1 ชม.</div>
+              <div class="flex flex-wrap gap-1 mt-2"><span class="note-chip border border-slate-700 text-slate-500">Python</span><span class="note-chip border border-sky-800/40 text-sky-500/70">Auto-docs</span></div>
+            </div>
+            <div class="rounded-lg p-2.5 border border-emerald-900/40 bg-emerald-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-emerald-400"></span><span class="mono text-[9px] text-emerald-500">PROD</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">FastAPI + Redis Cache</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">FastAPI + Redis (hot data cache) + rate limiting + auth → ≤ 50ms p99, กัน abuse</div>
+              <div class="flex flex-wrap gap-1 mt-2"><span class="note-chip border border-slate-700 text-slate-500">Production-grade</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Feature Store -->
+        <div class="tool-card border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/60 border-b border-slate-800"><span class="mono text-[10px] text-slate-400 tracking-wider">FEATURE STORE</span></div>
+          <div class="p-3 space-y-2">
+            <div class="rounded-lg p-2.5 border border-sky-900/40 bg-sky-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-sky-400"></span><span class="mono text-[9px] text-sky-500">POC</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">Feast (local)</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">Feast บน local SQLite + Parquet — define feature view, point-in-time join ทดสอบ ML pipeline</div>
+              <div class="flex flex-wrap gap-1 mt-2"><span class="note-chip border border-slate-700 text-slate-500">Open Source</span></div>
+            </div>
+            <div class="rounded-lg p-2.5 border border-emerald-900/40 bg-emerald-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-emerald-400"></span><span class="mono text-[9px] text-emerald-500">PROD</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">Feast + Redis + BigQuery</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">Redis = online store (≤5ms), BigQuery = offline store, Feast manage consistency ระหว่างสอง</div>
+              <div class="flex flex-wrap gap-1 mt-2"><span class="note-chip border border-slate-700 text-slate-500">Hybrid</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Semantic Layer -->
+        <div class="tool-card border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/60 border-b border-slate-800"><span class="mono text-[10px] text-slate-400 tracking-wider">SEMANTIC LAYER</span></div>
+          <div class="p-3 space-y-2">
+            <div class="rounded-lg p-2.5 border border-sky-900/40 bg-sky-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-sky-400"></span><span class="mono text-[9px] text-sky-500">POC</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">dbt Metrics (Semantic Layer)</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">define metric "revenue", "margin" ใน dbt YAML — BI tool query ผ่าน dbt Cloud API</div>
+              <div class="flex flex-wrap gap-1 mt-2"><span class="note-chip border border-sky-800/40 text-sky-500/70">YAML-driven</span></div>
+            </div>
+            <div class="rounded-lg p-2.5 border border-emerald-900/40 bg-emerald-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-emerald-400"></span><span class="mono text-[9px] text-emerald-500">PROD</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">Cube.dev / AtScale</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">Cube.dev = semantic layer เป็น middleware รองรับ multi-BI tool, caching, access control</div>
+              <div class="flex flex-wrap gap-1 mt-2"><span class="note-chip border border-amber-800/40 text-amber-500/70">Enterprise</span></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+      <div class="bg-amber-950/20 border border-amber-900/30 rounded-lg p-3 flex items-start gap-3">
+        <svg class="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5a.75.75 0 01.75-.75h3a.75.75 0 01.75.75V21m-4.5 0H2.36m11.14 0H18"/></svg>
+        <div>
+          <span class="mono text-[9px] text-amber-500/70 tracking-wider">E-COMMERCE RECOMMENDED PATH</span>
+          <p class="text-[11px] text-slate-500 mt-1 leading-relaxed"><strong class="text-slate-300 font-medium">เริ่ม:</strong> Metabase (dashboard) + FastAPI (order API) + dbt Metrics (semantic) → <strong class="text-slate-300 font-medium">Scale:</strong> Looker (self-serve BI) + FastAPI+Redis (≤50ms) + Feast (feature store) + Cube.dev (semantic layer)</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════ LAYER 5: AI / ML ══════════════════════════════════ -->
+<div class="mb-8 anim" style="animation-delay:.17s">
+  <div class="sec-line">
+    <svg class="w-3.5 h-3.5 text-violet-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
+    Layer 05 — AI / ML Workflows
+  </div>
+
+  <div class="border border-slate-800 rounded-xl overflow-hidden g-violet">
+    <div class="lhdr bg-violet-950/30 border-b border-slate-800">
+      <div class="w-7 h-7 rounded-lg bg-violet-500/15 border border-violet-500/20 flex items-center justify-center flex-shrink-0">
+        <svg class="w-4 h-4 text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
+      </div>
+      <div class="flex-1">
+        <div class="mono text-[9px] text-violet-500/70 tracking-widest mb-0.5">AI / ML LAYER</div>
+        <div class="text-[13px] font-medium text-violet-200">RAG · Embeddings · ML Training · Model Serving · Agentic Workflows</div>
+      </div>
+    </div>
+    <div class="p-4 bg-slate-900/40">
+      <div class="grid grid-cols-4 gap-3 mb-4">
+
+        <!-- RAG / LLM -->
+        <div class="tool-card border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/60 border-b border-slate-800"><span class="mono text-[10px] text-slate-400 tracking-wider">RAG / LLM APP</span></div>
+          <div class="p-3 space-y-2">
+            <div class="rounded-lg p-2.5 border border-sky-900/40 bg-sky-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-sky-400"></span><span class="mono text-[9px] text-sky-500">POC</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">LangChain + Chroma + Claude API</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">LangChain orchestrate RAG chain, Chroma เก็บ embedding, Claude API ตอบ — POC ใน 2 ชม.</div>
+              <div class="flex flex-wrap gap-1 mt-2"><span class="note-chip border border-slate-700 text-slate-500">Python</span><span class="note-chip border border-sky-800/40 text-sky-500/70">Fast</span></div>
+            </div>
+            <div class="rounded-lg p-2.5 border border-emerald-900/40 bg-emerald-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-emerald-400"></span><span class="mono text-[9px] text-emerald-500">PROD</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">LangGraph + Pinecone + Claude</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">LangGraph สำหรับ multi-step agent, Pinecone managed vector, guardrails, retry, logging</div>
+              <div class="flex flex-wrap gap-1 mt-2"><span class="note-chip border border-violet-800/40 text-violet-500/70">Agentic</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ML Training -->
+        <div class="tool-card border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/60 border-b border-slate-800"><span class="mono text-[10px] text-slate-400 tracking-wider">ML TRAINING</span></div>
+          <div class="p-3 space-y-2">
+            <div class="rounded-lg p-2.5 border border-sky-900/40 bg-sky-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-sky-400"></span><span class="mono text-[9px] text-sky-500">POC</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">scikit-learn + MLflow local</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">train demand forecast บน Pandas DataFrame, track experiment ด้วย MLflow local UI</div>
+              <div class="flex flex-wrap gap-1 mt-2"><span class="note-chip border border-slate-700 text-slate-500">Lightweight</span></div>
+            </div>
+            <div class="rounded-lg p-2.5 border border-emerald-900/40 bg-emerald-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-emerald-400"></span><span class="mono text-[9px] text-emerald-500">PROD</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">XGBoost/LightGBM + MLflow + Databricks</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">Databricks managed training, MLflow tracking + registry, automated retraining pipeline</div>
+              <div class="flex flex-wrap gap-1 mt-2"><span class="note-chip border border-amber-800/40 text-amber-500/70">Managed</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Model Serving -->
+        <div class="tool-card border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/60 border-b border-slate-800"><span class="mono text-[10px] text-slate-400 tracking-wider">MODEL SERVING</span></div>
+          <div class="p-3 space-y-2">
+            <div class="rounded-lg p-2.5 border border-sky-900/40 bg-sky-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-sky-400"></span><span class="mono text-[9px] text-sky-500">POC</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">FastAPI + pickle model</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">load .pkl model ผ่าน FastAPI endpoint — deploy ด้วย uvicorn, test ด้วย Swagger UI</div>
+              <div class="flex flex-wrap gap-1 mt-2"><span class="note-chip border border-sky-800/40 text-sky-500/70">Simple</span></div>
+            </div>
+            <div class="rounded-lg p-2.5 border border-emerald-900/40 bg-emerald-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-emerald-400"></span><span class="mono text-[9px] text-emerald-500">PROD</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">BentoML / Ray Serve + k8s</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">BentoML containerize model, auto-scale บน k8s, A/B testing, canary deployment</div>
+              <div class="flex flex-wrap gap-1 mt-2"><span class="note-chip border border-slate-700 text-slate-500">k8s-native</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Orchestration (AI) -->
+        <div class="tool-card border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/60 border-b border-slate-800"><span class="mono text-[10px] text-slate-400 tracking-wider">ML ORCHESTRATION</span></div>
+          <div class="p-3 space-y-2">
+            <div class="rounded-lg p-2.5 border border-sky-900/40 bg-sky-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-sky-400"></span><span class="mono text-[9px] text-sky-500">POC</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">Prefect + local agent</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">Prefect flow สำหรับ ETL → train → evaluate → register — รัน local agent ดูผลใน UI</div>
+              <div class="flex flex-wrap gap-1 mt-2"><span class="note-chip border border-slate-700 text-slate-500">Free tier</span></div>
+            </div>
+            <div class="rounded-lg p-2.5 border border-emerald-900/40 bg-emerald-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-emerald-400"></span><span class="mono text-[9px] text-emerald-500">PROD</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">Airflow + Astronomer</div>
+              <div class="text-[10px] text-slate-5000 leading-relaxed">Astronomer managed Airflow, DAG CI/CD, SLA alert, retry, cross-team dependency mgmt</div>
+              <div class="flex flex-wrap gap-1 mt-2"><span class="note-chip border border-amber-800/40 text-amber-500/70">Enterprise</span></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+      <div class="bg-violet-950/20 border border-violet-900/30 rounded-lg p-3 flex items-start gap-3">
+        <svg class="w-4 h-4 text-violet-400 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5a.75.75 0 01.75-.75h3a.75.75 0 01.75.75V21m-4.5 0H2.36m11.14 0H18"/></svg>
+        <div>
+          <span class="mono text-[9px] text-violet-500/70 tracking-wider">E-COMMERCE RECOMMENDED PATH</span>
+          <p class="text-[11px] text-slate-500 mt-1 leading-relaxed"><strong class="text-slate-300 font-medium">เริ่ม:</strong> LangChain+Chroma+Claude (RAG chatbot) + scikit-learn+MLflow (forecast) + FastAPI+pickle (serving) → <strong class="text-slate-300 font-medium">Scale:</strong> LangGraph+Pinecone (agent) + Databricks+XGBoost (training) + BentoML+k8s (serving) + Astronomer (orchestration)</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════ FOUNDATIONAL ══════════════════════════════════ -->
+<div class="mb-8 anim" style="animation-delay:.20s">
+  <div class="sec-line">
+    <svg class="w-3.5 h-3.5 text-rose-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v17.25m0 0c-1.472 0-2.882.265-4.185.75M12 20.25c1.472 0 2.882.265 4.185.75M18.75 4.97A48.416 48.416 0 0012 4.5c-2.291 0-4.545.16-6.75.47m13.5 0c1.01.143 2.01.317 3 .52m-3-.52l2.62 10.726c.122.499-.106 1.028-.589 1.202a5.988 5.988 0 01-2.031.352"/></svg>
+    Foundational Layer — Orchestration · Observability · Governance · Security
+  </div>
+
+  <div class="border border-slate-800 rounded-xl overflow-hidden g-rose">
+    <div class="lhdr bg-rose-950/20 border-b border-slate-800">
+      <div class="w-7 h-7 rounded-lg bg-rose-500/12 border border-rose-500/20 flex items-center justify-center flex-shrink-0">
+        <svg class="w-4 h-4 text-rose-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v17.25m0 0c-1.472 0-2.882.265-4.185.75M12 20.25c1.472 0 2.882.265 4.185.75"/></svg>
+      </div>
+      <div class="flex-1">
+        <div class="mono text-[9px] text-rose-500/70 tracking-widest mb-0.5">FOUNDATIONAL UNDERCURRENTS — รองรับทุก LAYER</div>
+        <div class="text-[13px] font-medium text-rose-200">เครื่องมือที่ทำให้ระบบทั้งหมดน่าเชื่อถือและ operate ได้จริง</div>
+      </div>
+    </div>
+    <div class="p-4 bg-slate-900/40">
+      <div class="grid grid-cols-4 gap-3">
+
+        <div class="tool-card border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/60 border-b border-slate-800"><span class="mono text-[10px] text-slate-400 tracking-wider">ORCHESTRATION</span></div>
+          <div class="p-3 space-y-2">
+            <div class="rounded-lg p-2.5 border border-sky-900/40 bg-sky-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-sky-400"></span><span class="mono text-[9px] text-sky-500">POC</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">Prefect 3</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">Python-native, UI ดีมาก, deploy flow ด้วย code เดียว, free tier ใช้งานได้จริง</div>
+            </div>
+            <div class="rounded-lg p-2.5 border border-emerald-900/40 bg-emerald-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-emerald-400"></span><span class="mono text-[9px] text-emerald-500">PROD</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">Apache Airflow (Astronomer)</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">industry standard, DAG CI/CD, SLA monitoring, cross-team dependencies, enterprise support</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tool-card border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/60 border-b border-slate-800"><span class="mono text-[10px] text-slate-400 tracking-wider">OBSERVABILITY</span></div>
+          <div class="p-3 space-y-2">
+            <div class="rounded-lg p-2.5 border border-sky-900/40 bg-sky-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-sky-400"></span><span class="mono text-[9px] text-sky-500">POC</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">dbt tests + Elementary</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">Elementary open source — data observability บน dbt, Slack alert ถ้า test fail</div>
+            </div>
+            <div class="rounded-lg p-2.5 border border-emerald-900/40 bg-emerald-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-emerald-400"></span><span class="mono text-[9px] text-emerald-500">PROD</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">Monte Carlo + Datadog</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">Monte Carlo ML anomaly detection, Datadog สำหรับ pipeline metrics, SLO tracking</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tool-card border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/60 border-b border-slate-800"><span class="mono text-[10px] text-slate-400 tracking-wider">DATA CATALOG / GOVERNANCE</span></div>
+          <div class="p-3 space-y-2">
+            <div class="rounded-lg p-2.5 border border-sky-900/40 bg-sky-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-sky-400"></span><span class="mono text-[9px] text-sky-500">POC</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">dbt docs + Notion</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">dbt docs generate site อธิบาย column ทุกตัว + Notion page สำหรับ data dictionary</div>
+            </div>
+            <div class="rounded-lg p-2.5 border border-emerald-900/40 bg-emerald-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-emerald-400"></span><span class="mono text-[9px] text-emerald-500">PROD</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">Datahub / Atlan</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">Datahub open source — lineage graph, ownership, tag, search ข้าม dataset ทั้งองค์กร</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tool-card border border-slate-800 rounded-xl overflow-hidden">
+          <div class="px-3 py-2 bg-slate-800/60 border-b border-slate-800"><span class="mono text-[10px] text-slate-400 tracking-wider">SECURITY / ACCESS</span></div>
+          <div class="p-3 space-y-2">
+            <div class="rounded-lg p-2.5 border border-sky-900/40 bg-sky-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-sky-400"></span><span class="mono text-[9px] text-sky-500">POC</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">BigQuery IAM roles</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">assign role ผ่าน GCP Console — Finance group ดู revenue schema, CS group ดู orders เท่านั้น</div>
+            </div>
+            <div class="rounded-lg p-2.5 border border-emerald-900/40 bg-emerald-950/20">
+              <div class="flex items-center gap-1.5 mb-1"><span class="stage-dot bg-emerald-400"></span><span class="mono text-[9px] text-emerald-500">PROD</span></div>
+              <div class="font-medium text-[11px] text-slate-200 mb-1">Okta + column masking + audit log</div>
+              <div class="text-[10px] text-slate-500 leading-relaxed">Okta SSO, BigQuery column-level masking (PII), Cloud Audit Log ทุก query ทุก access</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════ SUMMARY MIGRATION GUIDE ══════════════════════════════════ -->
+<div class="anim mb-6" style="animation-delay:.23s">
+  <div class="sec-line">
+    <svg class="w-3.5 h-3.5 text-slate-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+    Migration Guide — Timeline POC → Production
+  </div>
+
+  <div class="border border-slate-800 rounded-xl overflow-hidden bg-slate-900/40">
+    <div class="grid grid-cols-3 divide-x divide-slate-800">
+
+      <div class="p-5">
+        <div class="flex items-center gap-2 mb-4">
+          <div class="w-6 h-6 rounded-full bg-sky-500/15 border border-sky-500/30 flex items-center justify-center flex-shrink-0">
+            <span class="mono text-[9px] text-sky-400 font-medium">1</span>
+          </div>
+          <div>
+            <div class="mono text-[9px] text-sky-500/70 tracking-wider">WEEK 1–4</div>
+            <div class="text-[12px] font-medium text-slate-200">POC Stack</div>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <div class="flex items-start gap-2">
+            <svg class="w-3.5 h-3.5 text-sky-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[11px] text-slate-500"><strong class="text-slate-300">Ingest:</strong> Airbyte + Python scripts</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <svg class="w-3.5 h-3.5 text-sky-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[11px] text-slate-500"><strong class="text-slate-300">Transform:</strong> dbt Core + DuckDB</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <svg class="w-3.5 h-3.5 text-sky-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[11px] text-slate-500"><strong class="text-slate-300">Storage:</strong> DuckDB + MinIO</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <svg class="w-3.5 h-3.5 text-sky-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[11px] text-slate-500"><strong class="text-slate-300">Serve:</strong> Metabase + FastAPI</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <svg class="w-3.5 h-3.5 text-sky-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[11px] text-slate-500"><strong class="text-slate-300">AI:</strong> LangChain + Chroma + Claude</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <svg class="w-3.5 h-3.5 text-sky-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[11px] text-slate-500"><strong class="text-slate-300">Orchestrate:</strong> Prefect local</span>
+          </div>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-800">
+          <div class="mono text-[9px] text-slate-600">MONTHLY COST</div>
+          <div class="text-[16px] font-medium text-sky-400 mt-1">~$0–50</div>
+          <div class="text-[10px] text-slate-600">mostly open source + free tiers</div>
+        </div>
+      </div>
+
+      <div class="p-5">
+        <div class="flex items-center gap-2 mb-4">
+          <div class="w-6 h-6 rounded-full bg-amber-500/15 border border-amber-500/30 flex items-center justify-center flex-shrink-0">
+            <span class="mono text-[9px] text-amber-400 font-medium">2</span>
+          </div>
+          <div>
+            <div class="mono text-[9px] text-amber-500/70 tracking-wider">MONTH 2–4</div>
+            <div class="text-[12px] font-medium text-slate-200">Staging / Beta</div>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <div class="flex items-start gap-2">
+            <svg class="w-3.5 h-3.5 text-amber-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[11px] text-slate-500"><strong class="text-slate-300">Ingest:</strong> เพิ่ม Debezium CDC สำหรับ order DB</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <svg class="w-3.5 h-3.5 text-amber-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[11px] text-slate-500"><strong class="text-slate-300">Transform:</strong> dbt Core + BigQuery</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <svg class="w-3.5 h-3.5 text-amber-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[11px] text-slate-500"><strong class="text-slate-300">Storage:</strong> BigQuery + S3 + Chroma cloud</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <svg class="w-3.5 h-3.5 text-amber-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[11px] text-slate-500"><strong class="text-slate-300">Serve:</strong> Superset + FastAPI + Redis</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <svg class="w-3.5 h-3.5 text-amber-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[11px] text-slate-500"><strong class="text-slate-300">AI:</strong> LangGraph + Pinecone + MLflow</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <svg class="w-3.5 h-3.5 text-amber-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[11px] text-slate-500"><strong class="text-slate-300">Observe:</strong> Elementary + dbt tests</span>
+          </div>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-800">
+          <div class="mono text-[9px] text-slate-600">MONTHLY COST</div>
+          <div class="text-[16px] font-medium text-amber-400 mt-1">~$200–800</div>
+          <div class="text-[10px] text-slate-600">cloud storage + managed services</div>
+        </div>
+      </div>
+
+      <div class="p-5">
+        <div class="flex items-center gap-2 mb-4">
+          <div class="w-6 h-6 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center flex-shrink-0">
+            <span class="mono text-[9px] text-emerald-400 font-medium">3</span>
+          </div>
+          <div>
+            <div class="mono text-[9px] text-emerald-500/70 tracking-wider">MONTH 5+</div>
+            <div class="text-[12px] font-medium text-slate-200">Full Production</div>
+          </div>
+        </div>
+        <div class="space-y-2">
+          <div class="flex items-start gap-2">
+            <svg class="w-3.5 h-3.5 text-emerald-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[11px] text-slate-500"><strong class="text-slate-300">Ingest:</strong> MSK Kafka + Debezium + Fivetran</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <svg class="w-3.5 h-3.5 text-emerald-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[11px] text-slate-500"><strong class="text-slate-300">Transform:</strong> dbt Cloud + Databricks Spark</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <svg class="w-3.5 h-3.5 text-emerald-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[11px] text-slate-500"><strong class="text-slate-300">Storage:</strong> BigQuery + S3 + Pinecone + Iceberg</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <svg class="w-3.5 h-3.5 text-emerald-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[11px] text-slate-500"><strong class="text-slate-300">Serve:</strong> Looker + Cube.dev + Feast</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <svg class="w-3.5 h-3.5 text-emerald-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[11px] text-slate-500"><strong class="text-slate-300">AI:</strong> Databricks + BentoML + Astronomer</span>
+          </div>
+          <div class="flex items-start gap-2">
+            <svg class="w-3.5 h-3.5 text-emerald-500 mt-0.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="text-[11px] text-slate-500"><strong class="text-slate-300">Observe:</strong> Monte Carlo + Datahub + Okta</span>
+          </div>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-800">
+          <div class="mono text-[9px] text-slate-600">MONTHLY COST</div>
+          <div class="text-[16px] font-medium text-emerald-400 mt-1">~$2k–15k</div>
+          <div class="text-[10px] text-slate-600">ขึ้นกับ volume + team size</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- footer -->
+<div class="text-center pb-6 anim" style="animation-delay:.25s">
+  <div class="inline-flex items-center gap-3 border border-slate-800 bg-slate-900/50 rounded-full px-5 py-2">
+    <span class="stage-dot bg-sky-400"></span>
+    <span class="mono text-slate-600 text-[10px]">START SMALL · VALIDATE FAST</span>
+    <svg class="w-3.5 h-3.5 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3"/></svg>
+    <span class="stage-dot bg-emerald-400"></span>
+    <span class="mono text-slate-600 text-[10px]">SCALE WHAT WORKS</span>
+  </div>
+  <div class="mt-3 mono text-slate-800 text-[9px] tracking-widest">TH8 DECISION INTELLIGENCE · DATA ENGINEERING TOOLSTACK 2026</div>
+</div>
+
+</div><!-- end max-w -->
+</body>
+</html>

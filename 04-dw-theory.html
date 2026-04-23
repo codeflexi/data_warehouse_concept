@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Warehouse & Data Lake — Architecture Theory 2026</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Outfit', sans-serif;
+    background: #f8f7f4;
+    color: #1a1a1a;
+    margin: 0;
+  }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+
+  /* Subtle warm grid */
+  body::before {
+    content:'';
+    position:fixed; inset:0; z-index:0;
+    background-image:
+      linear-gradient(rgba(0,0,0,.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,0,0,.025) 1px, transparent 1px);
+    background-size: 36px 36px;
+    pointer-events:none;
+  }
+  .rel { position:relative; z-index:1; }
+
+  @keyframes fadeUp {
+    from { opacity:0; transform:translateY(14px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+  .anim { opacity:0; animation: fadeUp .5s ease forwards; }
+
+  /* Theory card */
+  .theory-card { transition: box-shadow .2s, transform .2s; border-radius:16px; }
+  .theory-card:hover { transform:translateY(-3px); }
+
+  /* Section divider */
+  .sdiv {
+    display:flex; align-items:center; gap:10px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:9px; letter-spacing:.12em; text-transform:uppercase;
+    color:#9ca3af; margin-bottom:16px;
+  }
+  .sdiv::after { content:''; flex:1; height:.5px; background:#e5e2dc; }
+
+  /* Approach direction badge */
+  .dir-badge {
+    display:inline-flex; align-items:center; gap:4px;
+    font-family:'JetBrains Mono',monospace;
+    font-size:9px; letter-spacing:.05em;
+    padding:3px 8px; border-radius:20px;
+  }
+
+  /* Timeline node */
+  .tl-node {
+    width:10px; height:10px; border-radius:50%;
+    border:2px solid currentColor; flex-shrink:0;
+    position:relative; z-index:2;
+  }
+  .tl-line { width:2px; flex:1; background:#e5e2dc; margin:-2px 0; }
+
+  /* Pros/Cons chips */
+  .pro-chip { background:#dcfce7; color:#166534; border:1px solid #bbf7d0; }
+  .con-chip { background:#fee2e2; color:#991b1b; border:1px solid #fecaca; }
+
+  /* Table */
+  .comp-table th { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:.08em; text-transform:uppercase; }
+  .comp-table td { font-size:12px; vertical-align:top; line-height:1.5; }
+  .comp-table tr { border-bottom:1px solid #f0ece6; }
+  .comp-table tr:last-child { border-bottom:none; }
+
+  /* Era badge */
+  .era { font-family:'JetBrains Mono',monospace; font-size:9px; }
+
+  /* Layer zone colors */
+  .z-classic  { background:#fffbf5; border:1.5px solid #fde68a; }
+  .z-modern   { background:#f0fdf4; border:1.5px solid #a7f3d0; }
+  .z-current  { background:#eff6ff; border:1.5px solid #bfdbfe; }
+  .z-emerging { background:#fdf4ff; border:1.5px solid #e9d5ff; }
+
+  /* Star / Snowflake schema visual */
+  .schema-box { border:1.5px solid; border-radius:8px; padding:6px 10px; font-size:10px; font-weight:500; text-align:center; }
+  .fact-box   { background:#fef9c3; border-color:#fbbf24; color:#92400e; }
+  .dim-box    { background:#e0f2fe; border-color:#38bdf8; color:#0c4a6e; }
+  .hub-box    { background:#f0fdf4; border-color:#4ade80; color:#14532d; }
+  .link-box   { background:#fdf4ff; border-color:#c084fc; color:#4a044e; }
+  .sat-box    { background:#fff7ed; border-color:#fb923c; color:#7c2d12; }
+</style>
+</head>
+<body class="min-h-screen py-10 px-5">
+<div id="kb-nav" style="position:sticky;top:0;z-index:999;background:rgba(11,14,22,.94);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.07);padding:9px 16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+  <a href="index.html" id="n0" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.35);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.1)">&#8592; Home</a>
+  <a href="01-lifecycle-overview.html" id="n1" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(96,165,250,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(59,130,246,.2)">01 Overview</a>
+  <a href="02-lifecycle-deep.html" id="n2" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(52,211,153,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(16,185,129,.2)">02 Deep Dive</a>
+  <a href="03-toolstack.html" id="n3" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(251,191,36,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(245,158,11,.2)">03 Toolstack</a>
+  <a href="04-dw-theory.html" id="n4" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(167,139,250,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(139,92,246,.2)">04 Theory</a>
+  <a href="05-dw-architectures.html" id="n5" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(251,113,133,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(244,63,94,.2)">05 Architectures</a>
+  <a href="06-edw-datamart.html" id="n6" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(251,146,60,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(251,146,60,.2)">06 EDW&rarr;Mart</a>
+</div>
+
+<div class="rel max-w-6xl mx-auto">
+
+<!-- ══════════ HEADER ══════════ -->
+<div class="text-center mb-12 anim" style="animation-delay:.0s">
+  <div class="inline-flex items-center gap-2 bg-white border border-stone-200 rounded-full px-4 py-1.5 mb-5 shadow-sm">
+    <div class="w-1.5 h-1.5 rounded-full bg-indigo-500"></div>
+    <span class="mono text-stone-500 text-[10px] tracking-widest">ARCHITECTURE THEORY · END-TO-END · 2026</span>
+  </div>
+  <h1 class="text-[36px] font-semibold text-stone-900 mb-3 tracking-tight leading-tight">
+    ทฤษฎีการออกแบบ<br>
+    <span class="text-indigo-600">Data Warehouse &amp; Data Lake</span>
+  </h1>
+  <p class="text-stone-500 text-[14px] max-w-xl mx-auto leading-relaxed">
+    ทุก architecture มีปรัชญาและ trade-off ต่างกัน — ไม่มีคำตอบสำเร็จรูป<br>
+    เลือกให้ตรงกับ <strong class="text-stone-700">team, scale, และ business context</strong>
+  </p>
+</div>
+
+<!-- ══════════ TIMELINE ══════════ -->
+<div class="mb-10 anim" style="animation-delay:.04s">
+  <div class="sdiv">
+    <svg class="w-3 h-3 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    วิวัฒนาการ — Timeline ของ Architecture
+  </div>
+  <div class="bg-white border border-stone-200 rounded-2xl p-5 shadow-sm">
+    <div class="flex items-center gap-0 overflow-x-auto">
+      <!-- era items -->
+      <div class="flex flex-col items-center min-w-[130px] px-3">
+        <div class="era text-[9px] text-stone-400 mb-2">1990s</div>
+        <div class="w-3 h-3 rounded-full bg-amber-400 border-2 border-amber-600 mb-2"></div>
+        <div class="text-center">
+          <div class="text-[12px] font-semibold text-stone-700 mb-1">Inmon EDW</div>
+          <div class="text-[10px] text-stone-400 leading-tight">Top-down<br>Enterprise DW</div>
+        </div>
+      </div>
+      <div class="flex-1 h-0.5 bg-stone-200 min-w-[20px]"></div>
+      <div class="flex flex-col items-center min-w-[130px] px-3">
+        <div class="era text-[9px] text-stone-400 mb-2">1996–2002</div>
+        <div class="w-3 h-3 rounded-full bg-orange-400 border-2 border-orange-600 mb-2"></div>
+        <div class="text-center">
+          <div class="text-[12px] font-semibold text-stone-700 mb-1">Kimball DW</div>
+          <div class="text-[10px] text-stone-400 leading-tight">Bottom-up<br>Dimensional</div>
+        </div>
+      </div>
+      <div class="flex-1 h-0.5 bg-stone-200 min-w-[20px]"></div>
+      <div class="flex flex-col items-center min-w-[130px] px-3">
+        <div class="era text-[9px] text-stone-400 mb-2">2000–2010</div>
+        <div class="w-3 h-3 rounded-full bg-yellow-400 border-2 border-yellow-600 mb-2"></div>
+        <div class="text-center">
+          <div class="text-[12px] font-semibold text-stone-700 mb-1">Data Vault</div>
+          <div class="text-[10px] text-stone-400 leading-tight">Hybrid<br>Auditability</div>
+        </div>
+      </div>
+      <div class="flex-1 h-0.5 bg-stone-200 min-w-[20px]"></div>
+      <div class="flex flex-col items-center min-w-[130px] px-3">
+        <div class="era text-[9px] text-stone-400 mb-2">2010–2015</div>
+        <div class="w-3 h-3 rounded-full bg-cyan-400 border-2 border-cyan-600 mb-2"></div>
+        <div class="text-center">
+          <div class="text-[12px] font-semibold text-stone-700 mb-1">Data Lake</div>
+          <div class="text-[10px] text-stone-400 leading-tight">Schema-on-read<br>Hadoop era</div>
+        </div>
+      </div>
+      <div class="flex-1 h-0.5 bg-stone-200 min-w-[20px]"></div>
+      <div class="flex flex-col items-center min-w-[130px] px-3">
+        <div class="era text-[9px] text-stone-400 mb-2">2015–2020</div>
+        <div class="w-3 h-3 rounded-full bg-blue-400 border-2 border-blue-600 mb-2"></div>
+        <div class="text-center">
+          <div class="text-[12px] font-semibold text-stone-700 mb-1">Lambda / Kappa</div>
+          <div class="text-[10px] text-stone-400 leading-tight">Batch + Stream<br>unified</div>
+        </div>
+      </div>
+      <div class="flex-1 h-0.5 bg-stone-200 min-w-[20px]"></div>
+      <div class="flex flex-col items-center min-w-[130px] px-3">
+        <div class="era text-[9px] text-stone-400 mb-2">2020–2023</div>
+        <div class="w-3 h-3 rounded-full bg-violet-400 border-2 border-violet-600 mb-2"></div>
+        <div class="text-center">
+          <div class="text-[12px] font-semibold text-stone-700 mb-1">Lakehouse</div>
+          <div class="text-[10px] text-stone-400 leading-tight">Lake + Warehouse<br>unified</div>
+        </div>
+      </div>
+      <div class="flex-1 h-0.5 bg-stone-200 min-w-[20px]"></div>
+      <div class="flex flex-col items-center min-w-[130px] px-3">
+        <div class="era text-[9px] text-stone-400 mb-2">2022–Now</div>
+        <div class="w-3 h-3 rounded-full bg-pink-400 border-2 border-pink-600 mb-2"></div>
+        <div class="text-center">
+          <div class="text-[12px] font-semibold text-stone-700 mb-1">Data Mesh</div>
+          <div class="text-[10px] text-stone-400 leading-tight">Decentralized<br>Domain-owned</div>
+        </div>
+      </div>
+      <div class="flex-1 h-0.5 bg-stone-200 min-w-[20px]"></div>
+      <div class="flex flex-col items-center min-w-[130px] px-3">
+        <div class="era text-[9px] text-stone-400 mb-2">2024–2026</div>
+        <div class="w-3 h-3 rounded-full bg-rose-400 border-2 border-rose-600 mb-2 animate-pulse"></div>
+        <div class="text-center">
+          <div class="text-[12px] font-semibold text-stone-700 mb-1">Data Fabric / AI-Ready</div>
+          <div class="text-[10px] text-stone-400 leading-tight">Metadata-driven<br>AI-augmented</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ ERA 1: CLASSIC DWH ══════════ -->
+<div class="mb-8 anim" style="animation-delay:.07s">
+  <div class="sdiv">
+    <div class="w-2.5 h-2.5 rounded-full bg-amber-400 flex-shrink-0"></div>
+    Classic Data Warehouse — ยุคบุกเบิก (1990–2010)
+  </div>
+
+  <div class="grid grid-cols-2 gap-4">
+
+    <!-- INMON -->
+    <div class="theory-card z-classic p-5 shadow-sm">
+      <div class="flex items-start justify-between mb-4">
+        <div>
+          <div class="era text-[9px] text-amber-600 tracking-widest mb-1">INMON · 1990s · BILL INMON</div>
+          <h2 class="text-[18px] font-semibold text-stone-800">Enterprise Data Warehouse (EDW)</h2>
+          <div class="text-[12px] text-stone-500 mt-0.5">Top-down · Normalized · Single source of truth</div>
+        </div>
+        <div class="dir-badge bg-amber-100 text-amber-700 border border-amber-200 flex-shrink-0 ml-3">
+          ↑ Top-Down
+        </div>
+      </div>
+
+      <!-- Architecture diagram text -->
+      <div class="flex flex-col items-center gap-1 mb-4 py-3 bg-amber-50/50 rounded-xl border border-amber-100">
+        <div class="schema-box fact-box w-48 text-[10px]">Operational Sources (OLTP)</div>
+        <div class="text-[10px] text-stone-400">↓ ETL</div>
+        <div class="schema-box bg-amber-50 border-amber-300 text-amber-800 w-48 font-medium text-[10px]">Central EDW (3NF)</div>
+        <div class="text-[10px] text-stone-400">↓ Derived</div>
+        <div class="flex gap-2">
+          <div class="schema-box dim-box text-[9px] w-24">Finance Mart</div>
+          <div class="schema-box dim-box text-[9px] w-24">Sales Mart</div>
+          <div class="schema-box dim-box text-[9px] w-24">HR Mart</div>
+        </div>
+        <div class="text-[10px] text-stone-400">↓</div>
+        <div class="text-[10px] text-stone-500">BI Reports &amp; Analytics</div>
+      </div>
+
+      <div class="mb-3">
+        <div class="mono text-[9px] text-stone-400 tracking-wider mb-2">หลักการสำคัญ</div>
+        <div class="space-y-1.5">
+          <div class="flex items-start gap-2 text-[12px] text-stone-600"><span class="text-amber-500 mt-0.5 flex-shrink-0">→</span> DW เป็น <strong>subject-oriented, integrated, time-variant, non-volatile</strong></div>
+          <div class="flex items-start gap-2 text-[12px] text-stone-600"><span class="text-amber-500 mt-0.5 flex-shrink-0">→</span> สร้าง EDW กลางก่อน แล้วค่อย derive Data Mart</div>
+          <div class="flex items-start gap-2 text-[12px] text-stone-600"><span class="text-amber-500 mt-0.5 flex-shrink-0">→</span> Schema แบบ 3NF — ลด redundancy สูงสุด</div>
+          <div class="flex items-start gap-2 text-[12px] text-stone-600"><span class="text-amber-500 mt-0.5 flex-shrink-0">→</span> Data-driven approach — เก็บข้อมูลก่อนรู้ user requirement</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <div>
+          <div class="mono text-[9px] text-emerald-600 tracking-wider mb-1.5">ข้อดี</div>
+          <div class="space-y-1">
+            <span class="pro-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Single source of truth</span>
+            <span class="pro-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Data consistency สูง</span>
+            <span class="pro-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">เหมาะ compliance</span>
+            <span class="pro-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Cross-domain integration</span>
+          </div>
+        </div>
+        <div>
+          <div class="mono text-[9px] text-red-600 tracking-wider mb-1.5">ข้อเสีย</div>
+          <div class="space-y-1">
+            <span class="con-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">ใช้เวลา design นาน</span>
+            <span class="con-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Time-to-insight ช้า</span>
+            <span class="con-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">ต้องการ DBA เก่ง</span>
+            <span class="con-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">ยืดหยุ่นน้อย</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-amber-50 rounded-lg p-2.5 border border-amber-100">
+        <div class="mono text-[9px] text-amber-600 mb-1">เหมาะกับ</div>
+        <div class="text-[11px] text-stone-600">ธนาคาร, ประกัน, หน่วยงานรัฐ — ที่ต้องการ consistency และ regulatory compliance ข้ามทุก business unit</div>
+      </div>
+    </div>
+
+    <!-- KIMBALL -->
+    <div class="theory-card z-classic p-5 shadow-sm">
+      <div class="flex items-start justify-between mb-4">
+        <div>
+          <div class="era text-[9px] text-orange-600 tracking-widest mb-1">KIMBALL · 1996 · RALPH KIMBALL</div>
+          <h2 class="text-[18px] font-semibold text-stone-800">Dimensional Modeling (Star Schema)</h2>
+          <div class="text-[12px] text-stone-500 mt-0.5">Bottom-up · Business-driven · Fast delivery</div>
+        </div>
+        <div class="dir-badge bg-orange-100 text-orange-700 border border-orange-200 flex-shrink-0 ml-3">
+          ↓ Bottom-Up
+        </div>
+      </div>
+
+      <!-- Star schema visual -->
+      <div class="relative mb-4 py-3 bg-orange-50/50 rounded-xl border border-orange-100">
+        <div class="flex justify-center mb-1">
+          <div class="schema-box fact-box text-[10px] w-36">📊 Fact Table<br><span class="text-[9px] font-normal">(measures: sales, qty)</span></div>
+        </div>
+        <div class="flex justify-between items-center px-4">
+          <div class="schema-box dim-box text-[9px] w-24 text-center">Dim Date</div>
+          <div class="text-[9px] text-stone-300 font-mono">←→</div>
+          <div class="schema-box dim-box text-[9px] w-24 text-center">Dim Product</div>
+        </div>
+        <div class="flex justify-between items-center px-8 mt-1">
+          <div class="schema-box dim-box text-[9px] w-24 text-center">Dim Customer</div>
+          <div class="schema-box dim-box text-[9px] w-24 text-center">Dim Store</div>
+        </div>
+        <div class="text-center mt-1 text-[10px] text-stone-400">Star Schema — Fact ตรงกลาง, Dimension โดยรอบ</div>
+      </div>
+
+      <div class="mb-3">
+        <div class="mono text-[9px] text-stone-400 tracking-wider mb-2">หลักการสำคัญ</div>
+        <div class="space-y-1.5">
+          <div class="flex items-start gap-2 text-[12px] text-stone-600"><span class="text-orange-500 mt-0.5 flex-shrink-0">→</span> สร้าง Data Mart ก่อน ให้ business unit ใช้ได้เร็ว</div>
+          <div class="flex items-start gap-2 text-[12px] text-stone-600"><span class="text-orange-500 mt-0.5 flex-shrink-0">→</span> <strong>Fact table</strong> (measures) + <strong>Dimension table</strong> (context) = Star/Snowflake Schema</div>
+          <div class="flex items-start gap-2 text-[12px] text-stone-600"><span class="text-orange-500 mt-0.5 flex-shrink-0">→</span> <strong>Conformed Dimensions</strong> ทำให้ Mart ต่างๆ integrate กันได้</div>
+          <div class="flex items-start gap-2 text-[12px] text-stone-600"><span class="text-orange-500 mt-0.5 flex-shrink-0">→</span> Denormalized — query ง่าย เร็ว สำหรับ BI tools</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <div>
+          <div class="mono text-[9px] text-emerald-600 tracking-wider mb-1.5">ข้อดี</div>
+          <div>
+            <span class="pro-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">เร็ว time-to-insight</span>
+            <span class="pro-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Business-friendly</span>
+            <span class="pro-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">BI tools รองรับดี</span>
+            <span class="pro-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Iterative delivery</span>
+          </div>
+        </div>
+        <div>
+          <div class="mono text-[9px] text-red-600 tracking-wider mb-1.5">ข้อเสีย</div>
+          <div>
+            <span class="con-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Data redundancy สูง</span>
+            <span class="con-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Silo risk ถ้าไม่ conform</span>
+            <span class="con-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">ยากถ้า schema เปลี่ยนบ่อย</span>
+            <span class="con-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Streaming ทำยาก</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-orange-50 rounded-lg p-2.5 border border-orange-100">
+        <div class="mono text-[9px] text-orange-600 mb-1">เหมาะกับ</div>
+        <div class="text-[11px] text-stone-600">E-commerce, Retail, FMCG — ที่ต้องการ self-service BI เร็ว มี business user จำนวนมาก และ schema ค่อนข้าง stable</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════ DATA VAULT ══════════ -->
+<div class="mb-8 anim" style="animation-delay:.10s">
+  <div class="sdiv">
+    <div class="w-2.5 h-2.5 rounded-full bg-yellow-400 flex-shrink-0"></div>
+    Data Vault — ยุค Hybrid (2000–2015)
+  </div>
+
+  <div class="theory-card z-classic p-5 shadow-sm">
+    <div class="flex items-start gap-5">
+      <div class="flex-1">
+        <div class="flex items-start justify-between mb-3">
+          <div>
+            <div class="era text-[9px] text-yellow-600 tracking-widest mb-1">DATA VAULT 2.0 · DAN LINSTEDT · 2000s</div>
+            <h2 class="text-[18px] font-semibold text-stone-800">Data Vault Architecture</h2>
+            <div class="text-[12px] text-stone-500 mt-0.5">Hybrid · Auditability · Historical tracking · Enterprise integration</div>
+          </div>
+          <div class="dir-badge bg-yellow-100 text-yellow-700 border border-yellow-200 flex-shrink-0 ml-3">↕ Hybrid</div>
+        </div>
+
+        <div class="mb-4">
+          <div class="mono text-[9px] text-stone-400 tracking-wider mb-2">3 component หลัก</div>
+          <div class="grid grid-cols-3 gap-3">
+            <div class="bg-green-50 border border-green-200 rounded-xl p-3 text-center">
+              <div class="schema-box hub-box text-[11px] mb-2 mx-auto w-28">HUB</div>
+              <div class="text-[11px] font-medium text-stone-700 mb-1">Business Keys</div>
+              <div class="text-[10px] text-stone-500 leading-relaxed">เก็บ unique business key เช่น order_id, customer_id — ไม่มี descriptive data</div>
+            </div>
+            <div class="bg-purple-50 border border-purple-200 rounded-xl p-3 text-center">
+              <div class="schema-box link-box text-[11px] mb-2 mx-auto w-28">LINK</div>
+              <div class="text-[11px] font-medium text-stone-700 mb-1">Relationships</div>
+              <div class="text-[10px] text-stone-500 leading-relaxed">ความสัมพันธ์ระหว่าง hub เช่น order ↔ customer ↔ product</div>
+            </div>
+            <div class="bg-orange-50 border border-orange-200 rounded-xl p-3 text-center">
+              <div class="schema-box sat-box text-[11px] mb-2 mx-auto w-28">SATELLITE</div>
+              <div class="text-[11px] font-medium text-stone-700 mb-1">Descriptive Attributes</div>
+              <div class="text-[10px] text-stone-500 leading-relaxed">ข้อมูล descriptive + timestamp — track ทุก change ตลอดเวลา</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <div class="mono text-[9px] text-stone-400 tracking-wider mb-2">หลักการ</div>
+            <div class="space-y-1.5">
+              <div class="flex items-start gap-2 text-[11px] text-stone-600"><span class="text-yellow-500 flex-shrink-0 mt-0.5">→</span> Insert-only — ไม่ update ไม่ delete เคย</div>
+              <div class="flex items-start gap-2 text-[11px] text-stone-600"><span class="text-yellow-500 flex-shrink-0 mt-0.5">→</span> Full history ทุก change ทุก attribute</div>
+              <div class="flex items-start gap-2 text-[11px] text-stone-600"><span class="text-yellow-500 flex-shrink-0 mt-0.5">→</span> Decouple business rules จาก raw data</div>
+              <div class="flex items-start gap-2 text-[11px] text-stone-600"><span class="text-yellow-500 flex-shrink-0 mt-0.5">→</span> Parallel loading — scalable ingestion</div>
+            </div>
+          </div>
+          <div>
+            <div class="mono text-[9px] text-emerald-600 tracking-wider mb-2">ข้อดี</div>
+            <div class="space-y-1">
+              <span class="pro-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Full audit trail</span>
+              <span class="pro-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Schema flexible</span>
+              <span class="pro-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Fault-tolerant ingest</span>
+              <span class="pro-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Incremental build</span>
+            </div>
+          </div>
+          <div>
+            <div class="mono text-[9px] text-red-600 tracking-wider mb-2">ข้อเสีย</div>
+            <div class="space-y-1">
+              <span class="con-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Complex joins</span>
+              <span class="con-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">ต้องการ specialist</span>
+              <span class="con-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">ไม่ user-ready ตรงๆ</span>
+              <span class="con-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">ค่า implement สูง</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="mt-4 bg-yellow-50 rounded-lg p-3 border border-yellow-100">
+      <div class="mono text-[9px] text-yellow-700 mb-1">เหมาะกับ</div>
+      <div class="text-[11px] text-stone-600">ธนาคาร, ประกัน, Healthcare — ที่ต้องการ GDPR audit, regulatory reporting, schema เปลี่ยนบ่อย, และต้องการ trace ทุก data change ย้อนหลังได้</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ DATA LAKE + LAMBDA + KAPPA ══════════ -->
+<div class="mb-8 anim" style="animation-delay:.13s">
+  <div class="sdiv">
+    <div class="w-2.5 h-2.5 rounded-full bg-cyan-400 flex-shrink-0"></div>
+    Data Lake Era — Big Data + Streaming (2010–2020)
+  </div>
+
+  <div class="grid grid-cols-3 gap-4">
+
+    <!-- DATA LAKE -->
+    <div class="theory-card z-modern p-5 shadow-sm">
+      <div class="era text-[9px] text-cyan-600 tracking-widest mb-1">DATA LAKE · 2010s</div>
+      <h2 class="text-[16px] font-semibold text-stone-800 mb-1">Data Lake</h2>
+      <div class="text-[11px] text-stone-500 mb-3">Schema-on-read · Store everything · Raw first</div>
+
+      <div class="flex flex-col gap-1 mb-3 bg-cyan-50/50 rounded-lg p-2.5 border border-cyan-100">
+        <div class="schema-box bg-cyan-50 border-cyan-300 text-cyan-800 text-[10px]">Raw Zone (S3/HDFS)</div>
+        <div class="text-[9px] text-center text-stone-400">↓ Process on demand</div>
+        <div class="schema-box bg-teal-50 border-teal-300 text-teal-800 text-[10px]">Curated Zone</div>
+        <div class="text-[9px] text-center text-stone-400">↓</div>
+        <div class="flex gap-1 justify-center">
+          <div class="schema-box dim-box text-[9px] flex-1">Analytics</div>
+          <div class="schema-box bg-purple-50 border-purple-200 text-purple-800 text-[9px] flex-1">ML/AI</div>
+        </div>
+      </div>
+
+      <div class="mono text-[9px] text-stone-400 tracking-wider mb-2">หลักการ</div>
+      <div class="space-y-1 mb-3">
+        <div class="text-[11px] text-stone-600"><span class="text-cyan-500">→</span> เก็บทุกอย่างใน raw format ก่อน</div>
+        <div class="text-[11px] text-stone-600"><span class="text-cyan-500">→</span> Schema defined ตอน read ไม่ใช่ write</div>
+        <div class="text-[11px] text-stone-600"><span class="text-cyan-500">→</span> รองรับ structured + semi + unstructured</div>
+        <div class="text-[11px] text-stone-600"><span class="text-cyan-500">→</span> ต้นทุน storage ต่ำมาก (S3/GCS)</div>
+      </div>
+
+      <div class="flex flex-wrap gap-1 mb-2">
+        <span class="pro-chip rounded-md px-2 py-0.5 text-[10px]">ถูกมาก</span>
+        <span class="pro-chip rounded-md px-2 py-0.5 text-[10px]">Flexible schema</span>
+        <span class="pro-chip rounded-md px-2 py-0.5 text-[10px]">ML-friendly</span>
+      </div>
+      <div class="flex flex-wrap gap-1">
+        <span class="con-chip rounded-md px-2 py-0.5 text-[10px]">Data swamp risk</span>
+        <span class="con-chip rounded-md px-2 py-0.5 text-[10px]">Query ช้า</span>
+        <span class="con-chip rounded-md px-2 py-0.5 text-[10px]">Governance ยาก</span>
+      </div>
+    </div>
+
+    <!-- LAMBDA -->
+    <div class="theory-card z-modern p-5 shadow-sm">
+      <div class="era text-[9px] text-blue-600 tracking-widest mb-1">LAMBDA ARCHITECTURE · 2011 · NATHAN MARZ</div>
+      <h2 class="text-[16px] font-semibold text-stone-800 mb-1">Lambda Architecture</h2>
+      <div class="text-[11px] text-stone-500 mb-3">Batch + Speed + Serving layers</div>
+
+      <div class="flex flex-col gap-1 mb-3 bg-blue-50/50 rounded-lg p-2.5 border border-blue-100">
+        <div class="text-[10px] text-center text-stone-500 font-medium">All incoming data</div>
+        <div class="flex gap-2">
+          <div class="flex-1">
+            <div class="schema-box bg-blue-100 border-blue-300 text-blue-800 text-[9px] mb-1">Batch Layer<br>(Hadoop/Spark)</div>
+            <div class="text-[8px] text-center text-stone-400">full accuracy<br>high latency</div>
+          </div>
+          <div class="flex-1">
+            <div class="schema-box bg-sky-100 border-sky-300 text-sky-800 text-[9px] mb-1">Speed Layer<br>(Storm/Kafka)</div>
+            <div class="text-[8px] text-center text-stone-400">approximate<br>low latency</div>
+          </div>
+        </div>
+        <div class="text-[9px] text-center text-stone-400">↓ Merge</div>
+        <div class="schema-box dim-box text-[10px]">Serving Layer (Query)</div>
+      </div>
+
+      <div class="mono text-[9px] text-stone-400 tracking-wider mb-2">หลักการ</div>
+      <div class="space-y-1 mb-3">
+        <div class="text-[11px] text-stone-600"><span class="text-blue-500">→</span> แยก Batch (accuracy) และ Speed (latency)</div>
+        <div class="text-[11px] text-stone-600"><span class="text-blue-500">→</span> Serving layer merge ทั้งสองมุมมอง</div>
+        <div class="text-[11px] text-stone-600"><span class="text-blue-500">→</span> Fault-tolerant — batch สามารถ recompute ได้</div>
+      </div>
+
+      <div class="flex flex-wrap gap-1 mb-2">
+        <span class="pro-chip rounded-md px-2 py-0.5 text-[10px]">ทนต่อ failure</span>
+        <span class="pro-chip rounded-md px-2 py-0.5 text-[10px]">ได้ทั้ง batch+stream</span>
+      </div>
+      <div class="flex flex-wrap gap-1">
+        <span class="con-chip rounded-md px-2 py-0.5 text-[10px]">ซับซ้อนมาก</span>
+        <span class="con-chip rounded-md px-2 py-0.5 text-[10px]">Logic ซ้ำสอง code</span>
+        <span class="con-chip rounded-md px-2 py-0.5 text-[10px]">Maintain ยาก</span>
+      </div>
+    </div>
+
+    <!-- KAPPA -->
+    <div class="theory-card z-modern p-5 shadow-sm">
+      <div class="era text-[9px] text-teal-600 tracking-widest mb-1">KAPPA ARCHITECTURE · 2014 · JAY KREPS</div>
+      <h2 class="text-[16px] font-semibold text-stone-800 mb-1">Kappa Architecture</h2>
+      <div class="text-[11px] text-stone-500 mb-3">Stream-only · Simplified Lambda</div>
+
+      <div class="flex flex-col gap-1 mb-3 bg-teal-50/50 rounded-lg p-2.5 border border-teal-100">
+        <div class="schema-box bg-teal-100 border-teal-300 text-teal-800 text-[10px]">All data as streams (Kafka)</div>
+        <div class="text-[9px] text-center text-stone-400">↓ Single stream processor</div>
+        <div class="schema-box bg-teal-50 border-teal-200 text-teal-700 text-[10px]">Stream Processing Layer<br>(Flink / Spark Streaming)</div>
+        <div class="text-[9px] text-center text-stone-400">↓</div>
+        <div class="schema-box dim-box text-[10px]">Serving Layer</div>
+        <div class="text-[8px] text-center text-stone-400">Reprocess by replaying from Kafka</div>
+      </div>
+
+      <div class="mono text-[9px] text-stone-400 tracking-wider mb-2">หลักการ</div>
+      <div class="space-y-1 mb-3">
+        <div class="text-[11px] text-stone-600"><span class="text-teal-500">→</span> ทุกอย่างเป็น stream — batch คือ subset ของ stream</div>
+        <div class="text-[11px] text-stone-600"><span class="text-teal-500">→</span> Kafka เป็น source of truth — reprocess ได้เสมอ</div>
+        <div class="text-[11px] text-stone-600"><span class="text-teal-500">→</span> ลด complexity โดยตัด Batch layer ออก</div>
+      </div>
+
+      <div class="flex flex-wrap gap-1 mb-2">
+        <span class="pro-chip rounded-md px-2 py-0.5 text-[10px]">Simple กว่า Lambda</span>
+        <span class="pro-chip rounded-md px-2 py-0.5 text-[10px]">Code เดียว</span>
+        <span class="pro-chip rounded-md px-2 py-0.5 text-[10px]">Low latency</span>
+      </div>
+      <div class="flex flex-wrap gap-1">
+        <span class="con-chip rounded-md px-2 py-0.5 text-[10px]">Reprocessing ช้า</span>
+        <span class="con-chip rounded-md px-2 py-0.5 text-[10px]">State management ยาก</span>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════ MODERN: LAKEHOUSE ══════════ -->
+<div class="mb-8 anim" style="animation-delay:.16s">
+  <div class="sdiv">
+    <div class="w-2.5 h-2.5 rounded-full bg-violet-400 flex-shrink-0"></div>
+    Modern Architecture — Lakehouse &amp; Open Table Formats (2020–Now)
+  </div>
+
+  <div class="theory-card z-current p-5 shadow-sm">
+    <div class="flex items-start justify-between mb-4">
+      <div>
+        <div class="era text-[9px] text-violet-600 tracking-widest mb-1">LAKEHOUSE · 2020 · DATABRICKS / APACHE · DOMINANT PATTERN 2026</div>
+        <h2 class="text-[20px] font-semibold text-stone-800">Data Lakehouse Architecture</h2>
+        <div class="text-[12px] text-stone-500 mt-0.5">Lake + Warehouse ในที่เดียว — ACID, Schema enforcement, BI + ML บน object storage เดียวกัน</div>
+      </div>
+      <div class="flex gap-2 flex-shrink-0 ml-3">
+        <span class="dir-badge bg-violet-100 text-violet-700 border border-violet-200">22.9% CAGR</span>
+        <span class="dir-badge bg-green-100 text-green-700 border border-green-200">Mainstream 2026</span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-5">
+      <div>
+        <!-- Architecture layers diagram -->
+        <div class="flex flex-col gap-1 mb-4 bg-violet-50/50 rounded-xl p-3 border border-violet-100">
+          <div class="schema-box bg-white border-stone-300 text-stone-600 text-[10px]">Sources: Apps, IoT, Kafka, DBs</div>
+          <div class="text-[9px] text-center text-stone-400">↓ Ingest (batch + streaming)</div>
+          <div class="schema-box bg-blue-50 border-blue-300 text-blue-800 text-[10px]">Object Storage (S3/GCS/ADLS)<br>+ Open Table Format (Iceberg/Delta)</div>
+          <div class="text-[9px] text-center text-stone-400">↓ Metadata + ACID layer</div>
+          <div class="flex gap-1">
+            <div class="schema-box bg-violet-100 border-violet-300 text-violet-800 text-[9px] flex-1">Catalog<br>(Unity/Glue)</div>
+            <div class="schema-box bg-violet-100 border-violet-300 text-violet-800 text-[9px] flex-1">Query Engine<br>(Spark/Trino)</div>
+          </div>
+          <div class="text-[9px] text-center text-stone-400">↓</div>
+          <div class="flex gap-1">
+            <div class="schema-box dim-box text-[9px] flex-1">BI &amp; SQL</div>
+            <div class="schema-box bg-purple-50 border-purple-200 text-purple-800 text-[9px] flex-1">ML &amp; AI</div>
+            <div class="schema-box bg-teal-50 border-teal-200 text-teal-800 text-[9px] flex-1">Streaming</div>
+          </div>
+        </div>
+
+        <div class="mono text-[9px] text-stone-400 tracking-wider mb-2">Open Table Formats (หัวใจของ Lakehouse)</div>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="bg-white border border-stone-200 rounded-lg p-2 text-center">
+            <div class="text-[11px] font-semibold text-stone-700">Apache Iceberg</div>
+            <div class="text-[9px] text-stone-500 mt-0.5">Netflix origin · Multi-engine · Partition evolution</div>
+          </div>
+          <div class="bg-white border border-stone-200 rounded-lg p-2 text-center">
+            <div class="text-[11px] font-semibold text-stone-700">Delta Lake</div>
+            <div class="text-[9px] text-stone-500 mt-0.5">Databricks · Time travel · ACID transaction</div>
+          </div>
+          <div class="bg-white border border-stone-200 rounded-lg p-2 text-center">
+            <div class="text-[11px] font-semibold text-stone-700">Apache Hudi</div>
+            <div class="text-[9px] text-stone-500 mt-0.5">Uber origin · CDC-friendly · Upserts</div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="mono text-[9px] text-stone-400 tracking-wider mb-2">ทำไม Lakehouse ถึง dominant ใน 2026</div>
+        <div class="space-y-2 mb-4">
+          <div class="flex items-start gap-2 bg-white rounded-lg p-2.5 border border-stone-200">
+            <div class="w-1.5 h-1.5 rounded-full bg-violet-400 mt-1.5 flex-shrink-0"></div>
+            <div>
+              <div class="text-[12px] font-medium text-stone-700">ACID บน object storage</div>
+              <div class="text-[11px] text-stone-500">ได้ transaction guarantees โดยไม่ต้องจ่ายค่า warehouse แพงๆ</div>
+            </div>
+          </div>
+          <div class="flex items-start gap-2 bg-white rounded-lg p-2.5 border border-stone-200">
+            <div class="w-1.5 h-1.5 rounded-full bg-violet-400 mt-1.5 flex-shrink-0"></div>
+            <div>
+              <div class="text-[12px] font-medium text-stone-700">BI + ML บน dataset เดียวกัน</div>
+              <div class="text-[11px] text-stone-500">ไม่ต้อง copy data ระหว่าง lake กับ warehouse อีกต่อไป</div>
+            </div>
+          </div>
+          <div class="flex items-start gap-2 bg-white rounded-lg p-2.5 border border-stone-200">
+            <div class="w-1.5 h-1.5 rounded-full bg-violet-400 mt-1.5 flex-shrink-0"></div>
+            <div>
+              <div class="text-[12px] font-medium text-stone-700">Schema enforcement + evolution</div>
+              <div class="text-[11px] text-stone-500">เพิ่ม column ได้โดยไม่ break existing queries</div>
+            </div>
+          </div>
+          <div class="flex items-start gap-2 bg-white rounded-lg p-2.5 border border-stone-200">
+            <div class="w-1.5 h-1.5 rounded-full bg-violet-400 mt-1.5 flex-shrink-0"></div>
+            <div>
+              <div class="text-[12px] font-medium text-stone-700">Time travel &amp; Audit</div>
+              <div class="text-[11px] text-stone-500">query ข้อมูลย้อนหลังได้ เช่น "stock ณ วาน 14:00" แบบ exact</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <div class="mono text-[9px] text-emerald-600 tracking-wider mb-1.5">ข้อดี</div>
+            <div>
+              <span class="pro-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">No data duplication</span>
+              <span class="pro-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Cost-efficient</span>
+              <span class="pro-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">AI/ML-ready</span>
+              <span class="pro-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Vendor-agnostic (Iceberg)</span>
+            </div>
+          </div>
+          <div>
+            <div class="mono text-[9px] text-red-600 tracking-wider mb-1.5">ข้อเสีย</div>
+            <div>
+              <span class="con-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">ต้องการ expertise</span>
+              <span class="con-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">Compaction overhead</span>
+              <span class="con-chip inline-block rounded-md px-2 py-0.5 text-[10px] mr-1 mb-1">ช้ากว่า pure DW (small query)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ EMERGING: MESH + FABRIC ══════════ -->
+<div class="mb-8 anim" style="animation-delay:.19s">
+  <div class="sdiv">
+    <div class="w-2.5 h-2.5 rounded-full bg-pink-400 flex-shrink-0"></div>
+    Emerging Paradigms — Organizational + AI-Driven (2022–2026)
+  </div>
+
+  <div class="grid grid-cols-2 gap-4">
+
+    <!-- DATA MESH -->
+    <div class="theory-card z-emerging p-5 shadow-sm">
+      <div class="flex items-start justify-between mb-3">
+        <div>
+          <div class="era text-[9px] text-pink-600 tracking-widest mb-1">DATA MESH · 2019 · ZHAMAK DEHGHANI</div>
+          <h2 class="text-[16px] font-semibold text-stone-800">Data Mesh</h2>
+          <div class="text-[11px] text-stone-500 mt-0.5">Decentralized · Domain-owned · Data as Product</div>
+        </div>
+        <div class="dir-badge bg-pink-100 text-pink-700 border border-pink-200 flex-shrink-0 ml-3">Organizational</div>
+      </div>
+
+      <!-- Mesh diagram -->
+      <div class="bg-pink-50/50 rounded-xl p-3 border border-pink-100 mb-3">
+        <div class="grid grid-cols-3 gap-2 mb-2">
+          <div class="bg-white border border-pink-200 rounded-lg p-2 text-center">
+            <div class="text-[10px] font-medium text-pink-700">Order Domain</div>
+            <div class="text-[9px] text-stone-500 mt-0.5">owns order data<br>as product</div>
+          </div>
+          <div class="bg-white border border-pink-200 rounded-lg p-2 text-center">
+            <div class="text-[10px] font-medium text-pink-700">Finance Domain</div>
+            <div class="text-[9px] text-stone-500 mt-0.5">owns revenue data<br>as product</div>
+          </div>
+          <div class="bg-white border border-pink-200 rounded-lg p-2 text-center">
+            <div class="text-[10px] font-medium text-pink-700">Logistics Domain</div>
+            <div class="text-[9px] text-stone-500 mt-0.5">owns shipment data<br>as product</div>
+          </div>
+        </div>
+        <div class="text-center text-[10px] text-stone-500 bg-white rounded-lg p-1.5 border border-stone-200">
+          ↕ Federated Governance + Self-serve Platform
+        </div>
+      </div>
+
+      <div class="mono text-[9px] text-stone-400 tracking-wider mb-2">4 หลักการของ Data Mesh</div>
+      <div class="space-y-1.5 mb-3">
+        <div class="flex items-start gap-2 text-[11px] text-stone-600">
+          <span class="bg-pink-100 text-pink-700 rounded px-1.5 py-0.5 text-[9px] mono flex-shrink-0">1</span>
+          <span><strong>Domain Ownership</strong> — แต่ละ team เป็น owner ของ data ตัวเอง</span>
+        </div>
+        <div class="flex items-start gap-2 text-[11px] text-stone-600">
+          <span class="bg-pink-100 text-pink-700 rounded px-1.5 py-0.5 text-[9px] mono flex-shrink-0">2</span>
+          <span><strong>Data as a Product</strong> — data มี SLA, docs, discoverability</span>
+        </div>
+        <div class="flex items-start gap-2 text-[11px] text-stone-600">
+          <span class="bg-pink-100 text-pink-700 rounded px-1.5 py-0.5 text-[9px] mono flex-shrink-0">3</span>
+          <span><strong>Self-serve Platform</strong> — team ใช้งานได้เองโดยไม่ต้องรอ central team</span>
+        </div>
+        <div class="flex items-start gap-2 text-[11px] text-stone-600">
+          <span class="bg-pink-100 text-pink-700 rounded px-1.5 py-0.5 text-[9px] mono flex-shrink-0">4</span>
+          <span><strong>Federated Governance</strong> — policy กลาง แต่ implement กระจาย</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <div class="flex flex-wrap gap-1">
+          <span class="pro-chip rounded-md px-2 py-0.5 text-[10px]">Scales with org</span>
+          <span class="pro-chip rounded-md px-2 py-0.5 text-[10px]">Reduce bottleneck</span>
+          <span class="pro-chip rounded-md px-2 py-0.5 text-[10px]">Domain expertise</span>
+        </div>
+        <div class="flex flex-wrap gap-1">
+          <span class="con-chip rounded-md px-2 py-0.5 text-[10px]">ต้องการ maturity สูง</span>
+          <span class="con-chip rounded-md px-2 py-0.5 text-[10px]">Platform investment</span>
+          <span class="con-chip rounded-md px-2 py-0.5 text-[10px]">ไม่ใช่ tech — เป็น org change</span>
+        </div>
+      </div>
+
+      <div class="bg-pink-50 rounded-lg p-2.5 border border-pink-100">
+        <div class="mono text-[9px] text-pink-700 mb-1">เหมาะกับ</div>
+        <div class="text-[11px] text-stone-600">องค์กรขนาดใหญ่ (100+ engineers) ที่ central data team เป็น bottleneck และแต่ละ domain มี data engineer ของตัวเอง</div>
+      </div>
+    </div>
+
+    <!-- DATA FABRIC -->
+    <div class="theory-card z-emerging p-5 shadow-sm">
+      <div class="flex items-start justify-between mb-3">
+        <div>
+          <div class="era text-[9px] text-rose-600 tracking-widest mb-1">DATA FABRIC · 2021 · GARTNER · AI-AUGMENTED</div>
+          <h2 class="text-[16px] font-semibold text-stone-800">Data Fabric</h2>
+          <div class="text-[11px] text-stone-500 mt-0.5">Metadata-driven · AI-powered · Unified access layer</div>
+        </div>
+        <div class="dir-badge bg-rose-100 text-rose-700 border border-rose-200 flex-shrink-0 ml-3">Tech-driven</div>
+      </div>
+
+      <div class="bg-rose-50/50 rounded-xl p-3 border border-rose-100 mb-3">
+        <div class="text-[10px] text-center text-stone-600 font-medium mb-2">Unified Fabric Layer (Active Metadata)</div>
+        <div class="flex gap-1 mb-1">
+          <div class="bg-white border border-rose-200 rounded p-1.5 flex-1 text-center text-[9px] text-stone-600">Cloud DW<br>(BigQuery)</div>
+          <div class="bg-white border border-rose-200 rounded p-1.5 flex-1 text-center text-[9px] text-stone-600">Data Lake<br>(S3)</div>
+          <div class="bg-white border border-rose-200 rounded p-1.5 flex-1 text-center text-[9px] text-stone-600">On-premise<br>DB</div>
+          <div class="bg-white border border-rose-200 rounded p-1.5 flex-1 text-center text-[9px] text-stone-600">SaaS<br>APIs</div>
+        </div>
+        <div class="text-center text-[9px] text-stone-400">↑ All accessed through single semantic/governance layer ↑</div>
+      </div>
+
+      <div class="mono text-[9px] text-stone-400 tracking-wider mb-2">หลักการสำคัญ</div>
+      <div class="space-y-1.5 mb-3">
+        <div class="flex items-start gap-2 text-[11px] text-stone-600"><span class="text-rose-500 flex-shrink-0 mt-0.5">→</span> <strong>Active Metadata</strong> — AI ใช้ metadata ทำ integration, lineage, governance อัตโนมัติ</div>
+        <div class="flex items-start gap-2 text-[11px] text-stone-600"><span class="text-rose-500 flex-shrink-0 mt-0.5">→</span> <strong>Federated query</strong> — query ข้ามทุก system โดยไม่ต้อง move data</div>
+        <div class="flex items-start gap-2 text-[11px] text-stone-600"><span class="text-rose-500 flex-shrink-0 mt-0.5">→</span> <strong>Unified governance</strong> — policy เดียวบังคับใช้ทุก platform</div>
+        <div class="flex items-start gap-2 text-[11px] text-stone-600"><span class="text-rose-500 flex-shrink-0 mt-0.5">→</span> <strong>AI augmentation</strong> — ระบบแนะนำ schema, detect anomaly, auto-classify ข้อมูล</div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <div class="flex flex-wrap gap-1">
+          <span class="pro-chip rounded-md px-2 py-0.5 text-[10px]">No data migration</span>
+          <span class="pro-chip rounded-md px-2 py-0.5 text-[10px]">Unified access</span>
+          <span class="pro-chip rounded-md px-2 py-0.5 text-[10px]">AI-assisted</span>
+        </div>
+        <div class="flex flex-wrap gap-1">
+          <span class="con-chip rounded-md px-2 py-0.5 text-[10px]">Complex implement</span>
+          <span class="con-chip rounded-md px-2 py-0.5 text-[10px]">Vendor solutions แพง</span>
+          <span class="con-chip rounded-md px-2 py-0.5 text-[10px]">Metadata quality ต้องดีมาก</span>
+        </div>
+      </div>
+
+      <div class="bg-rose-50 rounded-lg p-2.5 border border-rose-100">
+        <div class="mono text-[9px] text-rose-700 mb-1">เหมาะกับ</div>
+        <div class="text-[11px] text-stone-600">Enterprise ที่มีหลาย platform (cloud + on-premise + SaaS) ต้องการ unified governance และต้องการ AI ช่วย manage complexity</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════ MEGA COMPARISON TABLE ══════════ -->
+<div class="mb-8 anim" style="animation-delay:.22s">
+  <div class="sdiv">
+    <svg class="w-3 h-3 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625"/></svg>
+    เปรียบเทียบทุก Architecture — Quick Reference
+  </div>
+
+  <div class="bg-white border border-stone-200 rounded-2xl overflow-hidden shadow-sm">
+    <table class="comp-table w-full">
+      <thead>
+        <tr class="bg-stone-50 border-b border-stone-200">
+          <th class="text-left p-3 text-stone-500 w-32">Architecture</th>
+          <th class="text-left p-3 text-stone-500">แนวคิดหลัก</th>
+          <th class="text-left p-3 text-stone-500">Schema</th>
+          <th class="text-left p-3 text-stone-500">เหมาะกับ</th>
+          <th class="text-left p-3 text-stone-500">Team Size</th>
+          <th class="text-left p-3 text-stone-500">Cost Profile</th>
+          <th class="text-left p-3 text-stone-500">Status 2026</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="p-3"><strong class="text-amber-700">Inmon EDW</strong><br><span class="mono text-[9px] text-stone-400">Top-down</span></td>
+          <td class="p-3 text-stone-600">Central DW ก่อน แล้ว derive Mart — normalized 3NF</td>
+          <td class="p-3"><span class="bg-amber-50 text-amber-700 border border-amber-200 rounded px-1.5 py-0.5 text-[10px]">Schema-on-write</span></td>
+          <td class="p-3 text-stone-600">ธนาคาร, compliance, cross-domain integration</td>
+          <td class="p-3"><span class="mono text-[10px] text-stone-500">Large 20+ DBA</span></td>
+          <td class="p-3"><span class="mono text-[10px] text-stone-500">High upfront</span></td>
+          <td class="p-3"><span class="bg-yellow-50 text-yellow-700 border border-yellow-200 rounded px-1.5 py-0.5 text-[10px]">Legacy / Still used</span></td>
+        </tr>
+        <tr>
+          <td class="p-3"><strong class="text-orange-700">Kimball Star</strong><br><span class="mono text-[9px] text-stone-400">Bottom-up</span></td>
+          <td class="p-3 text-stone-600">Data Mart ก่อน Fact+Dimension — business friendly, denormalized</td>
+          <td class="p-3"><span class="bg-orange-50 text-orange-700 border border-orange-200 rounded px-1.5 py-0.5 text-[10px]">Schema-on-write</span></td>
+          <td class="p-3 text-stone-600">Retail, E-commerce, FMCG, BI-heavy teams</td>
+          <td class="p-3"><span class="mono text-[10px] text-stone-500">Small–Medium 3–15</span></td>
+          <td class="p-3"><span class="mono text-[10px] text-stone-500">Medium</span></td>
+          <td class="p-3"><span class="bg-green-50 text-green-700 border border-green-200 rounded px-1.5 py-0.5 text-[10px]">Widely adopted</span></td>
+        </tr>
+        <tr>
+          <td class="p-3"><strong class="text-yellow-700">Data Vault 2.0</strong><br><span class="mono text-[9px] text-stone-400">Hybrid</span></td>
+          <td class="p-3 text-stone-600">Hub+Link+Satellite — full history, insert-only, audit-friendly</td>
+          <td class="p-3"><span class="bg-yellow-50 text-yellow-700 border border-yellow-200 rounded px-1.5 py-0.5 text-[10px]">Schema-on-write</span></td>
+          <td class="p-3 text-stone-600">Regulated industry, audit requirement, enterprise</td>
+          <td class="p-3"><span class="mono text-[10px] text-stone-500">Large 15–50+</span></td>
+          <td class="p-3"><span class="mono text-[10px] text-stone-500">High</span></td>
+          <td class="p-3"><span class="bg-yellow-50 text-yellow-700 border border-yellow-200 rounded px-1.5 py-0.5 text-[10px]">Niche enterprise</span></td>
+        </tr>
+        <tr>
+          <td class="p-3"><strong class="text-cyan-700">Data Lake</strong><br><span class="mono text-[9px] text-stone-400">Storage-first</span></td>
+          <td class="p-3 text-stone-600">Store everything raw — schema ตอน read, ML-friendly, cheap</td>
+          <td class="p-3"><span class="bg-cyan-50 text-cyan-700 border border-cyan-200 rounded px-1.5 py-0.5 text-[10px]">Schema-on-read</span></td>
+          <td class="p-3 text-stone-600">ML/AI workloads, big data exploration, raw archival</td>
+          <td class="p-3"><span class="mono text-[10px] text-stone-500">Small–Large</span></td>
+          <td class="p-3"><span class="mono text-[10px] text-stone-500">Low storage</span></td>
+          <td class="p-3"><span class="bg-blue-50 text-blue-700 border border-blue-200 rounded px-1.5 py-0.5 text-[10px]">Foundation layer</span></td>
+        </tr>
+        <tr>
+          <td class="p-3"><strong class="text-blue-700">Lambda</strong><br><span class="mono text-[9px] text-stone-400">Batch+Stream</span></td>
+          <td class="p-3 text-stone-600">Batch layer (accuracy) + Speed layer (latency) ทำงานคู่กัน</td>
+          <td class="p-3"><span class="bg-blue-50 text-blue-700 border border-blue-200 rounded px-1.5 py-0.5 text-[10px]">Both</span></td>
+          <td class="p-3 text-stone-600">Real-time + historical analytics ที่ต้องการทั้งคู่</td>
+          <td class="p-3"><span class="mono text-[10px] text-stone-500">Large 20+</span></td>
+          <td class="p-3"><span class="mono text-[10px] text-stone-500">High (dual)</span></td>
+          <td class="p-3"><span class="bg-yellow-50 text-yellow-700 border border-yellow-200 rounded px-1.5 py-0.5 text-[10px]">Declining (→ Kappa)</span></td>
+        </tr>
+        <tr>
+          <td class="p-3"><strong class="text-teal-700">Kappa</strong><br><span class="mono text-[9px] text-stone-400">Stream-only</span></td>
+          <td class="p-3 text-stone-600">ทุกอย่างเป็น stream — Kafka as source of truth, reprocess ได้</td>
+          <td class="p-3"><span class="bg-teal-50 text-teal-700 border border-teal-200 rounded px-1.5 py-0.5 text-[10px]">Evolving</span></td>
+          <td class="p-3 text-stone-600">Real-time systems, event-driven, low-latency analytics</td>
+          <td class="p-3"><span class="mono text-[10px] text-stone-500">Medium 10–30</span></td>
+          <td class="p-3"><span class="mono text-[10px] text-stone-500">Medium</span></td>
+          <td class="p-3"><span class="bg-green-50 text-green-700 border border-green-200 rounded px-1.5 py-0.5 text-[10px]">Growing</span></td>
+        </tr>
+        <tr>
+          <td class="p-3"><strong class="text-violet-700">Lakehouse</strong><br><span class="mono text-[9px] text-stone-400">Unified</span></td>
+          <td class="p-3 text-stone-600">Lake + Warehouse ที่เดียว — ACID, open format, BI+ML unified</td>
+          <td class="p-3"><span class="bg-violet-50 text-violet-700 border border-violet-200 rounded px-1.5 py-0.5 text-[10px]">Both (enforced)</span></td>
+          <td class="p-3 text-stone-600">Modern teams — BI + ML บน platform เดียว cost-efficient</td>
+          <td class="p-3"><span class="mono text-[10px] text-stone-500">Small–Large all</span></td>
+          <td class="p-3"><span class="mono text-[10px] text-stone-500">Low–Medium</span></td>
+          <td class="p-3"><span class="bg-violet-50 text-violet-700 border border-violet-200 rounded px-1.5 py-0.5 text-[10px] font-medium">⭐ Dominant 2026</span></td>
+        </tr>
+        <tr>
+          <td class="p-3"><strong class="text-pink-700">Data Mesh</strong><br><span class="mono text-[9px] text-stone-400">Org pattern</span></td>
+          <td class="p-3 text-stone-600">Domain ownership, data as product, federated governance — org change</td>
+          <td class="p-3"><span class="bg-pink-50 text-pink-700 border border-pink-200 rounded px-1.5 py-0.5 text-[10px]">Per domain</span></td>
+          <td class="p-3 text-stone-600">Large enterprise ที่ central team เป็น bottleneck</td>
+          <td class="p-3"><span class="mono text-[10px] text-stone-500">Very Large 100+</span></td>
+          <td class="p-3"><span class="mono text-[10px] text-stone-500">High (platform)</span></td>
+          <td class="p-3"><span class="bg-green-50 text-green-700 border border-green-200 rounded px-1.5 py-0.5 text-[10px]">Growing enterprise</span></td>
+        </tr>
+        <tr class="border-b-0">
+          <td class="p-3"><strong class="text-rose-700">Data Fabric</strong><br><span class="mono text-[9px] text-stone-400">AI-driven</span></td>
+          <td class="p-3 text-stone-600">Metadata-driven, AI-augmented, federated query ข้ามทุก platform</td>
+          <td class="p-3"><span class="bg-rose-50 text-rose-700 border border-rose-200 rounded px-1.5 py-0.5 text-[10px]">Abstracted</span></td>
+          <td class="p-3 text-stone-600">Enterprise ที่มีหลาย platform ต้องการ unified access</td>
+          <td class="p-3"><span class="mono text-[10px] text-stone-500">Very Large</span></td>
+          <td class="p-3"><span class="mono text-[10px] text-stone-500">Very High</span></td>
+          <td class="p-3"><span class="bg-rose-50 text-rose-700 border border-rose-200 rounded px-1.5 py-0.5 text-[10px]">Emerging 2026</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ══════════ HOW TO CHOOSE ══════════ -->
+<div class="mb-6 anim" style="animation-delay:.25s">
+  <div class="sdiv">
+    <svg class="w-3 h-3 text-stone-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z"/></svg>
+    How to Choose — คำถามที่ต้องถามก่อนตัดสินใจ
+  </div>
+
+  <div class="grid grid-cols-3 gap-4">
+    <div class="bg-white border border-stone-200 rounded-2xl p-4 shadow-sm">
+      <div class="text-[13px] font-semibold text-stone-700 mb-3">ถามเรื่อง Data &amp; Use Case</div>
+      <div class="space-y-2">
+        <div class="flex items-start gap-2 text-[11px] text-stone-600 p-2 bg-stone-50 rounded-lg">
+          <span class="text-indigo-500 flex-shrink-0 mt-0.5">?</span>
+          Structured ล้วนหรือมี unstructured / semi-structured ด้วย?
+        </div>
+        <div class="flex items-start gap-2 text-[11px] text-stone-600 p-2 bg-stone-50 rounded-lg">
+          <span class="text-indigo-500 flex-shrink-0 mt-0.5">?</span>
+          ต้องการ real-time หรือ batch ก็พอ?
+        </div>
+        <div class="flex items-start gap-2 text-[11px] text-stone-600 p-2 bg-stone-50 rounded-lg">
+          <span class="text-indigo-500 flex-shrink-0 mt-0.5">?</span>
+          BI reporting อย่างเดียว หรือต้องการ ML/AI ด้วย?
+        </div>
+        <div class="flex items-start gap-2 text-[11px] text-stone-600 p-2 bg-stone-50 rounded-lg">
+          <span class="text-indigo-500 flex-shrink-0 mt-0.5">?</span>
+          Schema เปลี่ยนบ่อยแค่ไหน?
+        </div>
+        <div class="flex items-start gap-2 text-[11px] text-stone-600 p-2 bg-stone-50 rounded-lg">
+          <span class="text-indigo-500 flex-shrink-0 mt-0.5">?</span>
+          ต้องการ audit trail / full history หรือไม่?
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white border border-stone-200 rounded-2xl p-4 shadow-sm">
+      <div class="text-[13px] font-semibold text-stone-700 mb-3">ถามเรื่อง Team &amp; Organization</div>
+      <div class="space-y-2">
+        <div class="flex items-start gap-2 text-[11px] text-stone-600 p-2 bg-stone-50 rounded-lg">
+          <span class="text-indigo-500 flex-shrink-0 mt-0.5">?</span>
+          Team size กี่คน? มี Data Engineer กี่คน?
+        </div>
+        <div class="flex items-start gap-2 text-[11px] text-stone-600 p-2 bg-stone-50 rounded-lg">
+          <span class="text-indigo-500 flex-shrink-0 mt-0.5">?</span>
+          Business user มี SQL skill หรือต้องการ no-code?
+        </div>
+        <div class="flex items-start gap-2 text-[11px] text-stone-600 p-2 bg-stone-50 rounded-lg">
+          <span class="text-indigo-500 flex-shrink-0 mt-0.5">?</span>
+          Central team หรือ domain team เป็น owner ของ data?
+        </div>
+        <div class="flex items-start gap-2 text-[11px] text-stone-600 p-2 bg-stone-50 rounded-lg">
+          <span class="text-indigo-500 flex-shrink-0 mt-0.5">?</span>
+          มี regulatory compliance อะไรบ้าง (PDPA, GDPR, SOX)?
+        </div>
+        <div class="flex items-start gap-2 text-[11px] text-stone-600 p-2 bg-stone-50 rounded-lg">
+          <span class="text-indigo-500 flex-shrink-0 mt-0.5">?</span>
+          เร็ว vs ถูกต้อง — prioritize อันไหน?
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white border border-stone-200 rounded-2xl p-4 shadow-sm">
+      <div class="text-[13px] font-semibold text-stone-700 mb-3">Decision Guide ย่อ</div>
+      <div class="space-y-2">
+        <div class="flex items-start gap-2 text-[11px] p-2 bg-orange-50 rounded-lg border border-orange-100">
+          <span class="font-medium text-orange-700 flex-shrink-0">→</span>
+          <span><strong class="text-orange-700">SME/Startup BI:</strong> Kimball Star Schema + dbt + BigQuery</span>
+        </div>
+        <div class="flex items-start gap-2 text-[11px] p-2 bg-amber-50 rounded-lg border border-amber-100">
+          <span class="font-medium text-amber-700 flex-shrink-0">→</span>
+          <span><strong class="text-amber-700">ธนาคาร/ประกัน:</strong> Data Vault 2.0 + Inmon EDW base</span>
+        </div>
+        <div class="flex items-start gap-2 text-[11px] p-2 bg-violet-50 rounded-lg border border-violet-100">
+          <span class="font-medium text-violet-700 flex-shrink-0">→</span>
+          <span><strong class="text-violet-700">Modern ML+BI:</strong> Lakehouse (Delta/Iceberg) + dbt + Spark</span>
+        </div>
+        <div class="flex items-start gap-2 text-[11px] p-2 bg-cyan-50 rounded-lg border border-cyan-100">
+          <span class="font-medium text-cyan-700 flex-shrink-0">→</span>
+          <span><strong class="text-cyan-700">Real-time analytics:</strong> Kappa (Kafka+Flink) + Lakehouse</span>
+        </div>
+        <div class="flex items-start gap-2 text-[11px] p-2 bg-pink-50 rounded-lg border border-pink-100">
+          <span class="font-medium text-pink-700 flex-shrink-0">→</span>
+          <span><strong class="text-pink-700">Enterprise 100+ eng:</strong> Data Mesh + self-serve platform</span>
+        </div>
+        <div class="flex items-start gap-2 text-[11px] p-2 bg-green-50 rounded-lg border border-green-100">
+          <span class="font-medium text-green-700 flex-shrink-0">→</span>
+          <span><strong class="text-green-700">Most teams 2026:</strong> Hybrid — Lakehouse core + Kimball marts</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Footer -->
+<div class="text-center pb-6 anim" style="animation-delay:.27s">
+  <div class="inline-flex items-center gap-3 bg-white border border-stone-200 rounded-full px-5 py-2 shadow-sm">
+    <span class="mono text-stone-400 text-[10px]">ไม่มี "best" architecture</span>
+    <span class="text-stone-300">·</span>
+    <span class="mono text-stone-600 text-[10px] font-medium">มีแค่ "right fit" สำหรับ context ของคุณ</span>
+  </div>
+  <div class="mt-3 mono text-stone-300 text-[9px] tracking-widest">TH8 DECISION INTELLIGENCE · DATA ARCHITECTURE THEORY · 2026</div>
+</div>
+
+</div>
+</body>
+</html>

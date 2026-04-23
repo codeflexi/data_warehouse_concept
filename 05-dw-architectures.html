@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Warehouse Architectures — Deep Guide</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: 'Instrument Sans', sans-serif; background: #0e1117; color: #e2e8f0; margin: 0; }
+  .serif { font-family: 'Instrument Serif', serif; }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+
+  body::before {
+    content:''; position:fixed; inset:0; z-index:0; pointer-events:none;
+    background-image: radial-gradient(rgba(255,255,255,.03) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .rel { position:relative; z-index:1; }
+
+  /* Nav pills */
+  .nav-pill {
+    padding: 9px 20px; border-radius: 40px; cursor: pointer; font-size: 13px; font-weight: 500;
+    border: 1px solid rgba(255,255,255,.1); color: rgba(255,255,255,.5);
+    transition: all .2s; white-space: nowrap; background: transparent;
+  }
+  .nav-pill:hover { border-color: rgba(255,255,255,.25); color: rgba(255,255,255,.8); }
+  .nav-pill.active { color: #fff; border-color: transparent; }
+  .nav-pill.active.c-amber { background: #92400e; border-color: #d97706; }
+  .nav-pill.active.c-teal  { background: #0f6e56; border-color: #10b981; }
+  .nav-pill.active.c-blue  { background: #0c444a; border-color: #0ea5e9; }
+  .nav-pill.active.c-rose  { background: #5b1a2e; border-color: #f43f5e; }
+  .nav-pill.active.c-slate { background: #1e293b; border-color: #64748b; }
+
+  /* Panels */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  @keyframes fadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+  .panel.active { animation: fadeIn .3s ease; }
+
+  /* Architecture block colors */
+  .zone-amber { background: rgba(146,64,14,.12); border: 1px solid rgba(217,119,6,.25); }
+  .zone-teal  { background: rgba(15,110,86,.12);  border: 1px solid rgba(16,185,129,.25); }
+  .zone-blue  { background: rgba(14,68,74,.12);   border: 1px solid rgba(14,165,233,.25); }
+  .zone-rose  { background: rgba(91,26,46,.12);   border: 1px solid rgba(244,63,94,.25); }
+
+  .accent-amber { color: #f59e0b; }
+  .accent-teal  { color: #10b981; }
+  .accent-blue  { color: #38bdf8; }
+  .accent-rose  { color: #fb7185; }
+
+  /* Cards */
+  .card-dark { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); border-radius: 12px; }
+  .card-darker { background: rgba(0,0,0,.2); border: 1px solid rgba(255,255,255,.06); border-radius: 10px; }
+
+  /* Tag */
+  .tag-sm { font-family:'JetBrains Mono',monospace; font-size: 9px; letter-spacing: .1em; text-transform: uppercase; padding: 3px 8px; border-radius: 20px; }
+
+  /* Dots */
+  .dot-amber { background: #f59e0b; } .dot-teal { background: #10b981; }
+  .dot-blue { background: #38bdf8; } .dot-rose { background: #fb7185; }
+
+  .row-item { font-size: 12.5px; color: rgba(226,232,240,.65); line-height: 1.6; margin-bottom: 5px; padding-left: 14px; position: relative; }
+  .row-item::before { content:""; position:absolute; left:0; top:8px; width:4px; height:4px; border-radius:50%; background:rgba(255,255,255,.3); }
+  .row-item b { color: rgba(226,232,240,.9); font-weight:500; }
+
+  /* Schema boxes */
+  .schema-fact { background: rgba(251,191,36,.1); border: 1px solid rgba(251,191,36,.35); border-radius: 8px; }
+  .schema-dim  { background: rgba(56,189,248,.08); border: 1px solid rgba(56,189,248,.3);  border-radius: 8px; }
+  .schema-hub  { background: rgba(16,185,129,.08); border: 1px solid rgba(16,185,129,.3);  border-radius: 8px; }
+  .schema-lnk  { background: rgba(129,140,248,.08); border: 1px solid rgba(129,140,248,.3); border-radius: 8px; }
+  .schema-sat  { background: rgba(251,146,60,.08); border: 1px solid rgba(251,146,60,.3);  border-radius: 8px; }
+  .schema-bro  { background: rgba(239,68,68,.08);  border: 1px solid rgba(239,68,68,.3);   border-radius: 8px; }
+  .schema-sil  { background: rgba(148,163,184,.08); border: 1px solid rgba(148,163,184,.3); border-radius: 8px; }
+  .schema-gld  { background: rgba(74,222,128,.08); border: 1px solid rgba(74,222,128,.3);  border-radius: 8px; }
+
+  /* Pro/Con chips */
+  .chip-pro { background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.25); color: #6ee7b7; border-radius: 6px; padding: 3px 9px; font-size: 11.5px; display:inline-block; margin: 2px 3px 2px 0; }
+  .chip-con { background: rgba(239,68,68,.1);   border: 1px solid rgba(239,68,68,.25);  color: #fca5a5; border-radius: 6px; padding: 3px 9px; font-size: 11.5px; display:inline-block; margin: 2px 3px 2px 0; }
+
+  /* Compare table */
+  .ctable { width:100%; border-collapse:collapse; font-size:12px; }
+  .ctable th { font-family:'JetBrains Mono',monospace; font-size:9px; letter-spacing:.08em; text-transform:uppercase; padding:10px 12px; color:rgba(226,232,240,.5); border-bottom: 1px solid rgba(255,255,255,.08); text-align:left; }
+  .ctable td { padding:9px 12px; border-bottom:1px solid rgba(255,255,255,.05); color:rgba(226,232,240,.7); vertical-align:top; line-height:1.5; }
+  .ctable tr:last-child td { border-bottom:none; }
+  .ctable td:first-child { color:rgba(226,232,240,.45); font-size:11px; font-weight:500; }
+
+  /* Arrow connectors */
+  .arr-down { display:flex; justify-content:center; padding:4px 0; }
+  .arr-down::after { content:"↓"; color:rgba(255,255,255,.2); font-size:18px; }
+
+  /* Example box accent */
+  .ex-amber { background: rgba(146,64,14,.15); border: 1px solid rgba(217,119,6,.2); border-radius:12px; }
+  .ex-teal  { background: rgba(15,110,86,.15);  border: 1px solid rgba(16,185,129,.2); border-radius:12px; }
+  .ex-blue  { background: rgba(14,68,74,.15);   border: 1px solid rgba(14,165,233,.2); border-radius:12px; }
+  .ex-rose  { background: rgba(91,26,46,.15);   border: 1px solid rgba(244,63,94,.2);  border-radius:12px; }
+
+  /* Code */
+  .code { font-family:'JetBrains Mono',monospace; font-size:10.5px; background:#0a0d14; border-radius:8px; padding:12px 14px; line-height:1.7; border:1px solid rgba(255,255,255,.06); }
+  .kw { color:#c084fc; } .fn { color:#93c5fd; } .str { color:#86efac; } .cm { color:#475569; } .col { color:#fda4af; }
+</style>
+</head>
+<body class="min-h-screen py-12 px-5">
+<div id="kb-nav" style="position:sticky;top:0;z-index:999;background:rgba(11,14,22,.94);backdrop-filter:blur(10px);border-bottom:1px solid rgba(255,255,255,.07);padding:9px 16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+  <a href="index.html" id="n0" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.35);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.1)">&#8592; Home</a>
+  <a href="01-lifecycle-overview.html" id="n1" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(96,165,250,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(59,130,246,.2)">01 Overview</a>
+  <a href="02-lifecycle-deep.html" id="n2" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(52,211,153,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(16,185,129,.2)">02 Deep Dive</a>
+  <a href="03-toolstack.html" id="n3" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(251,191,36,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(245,158,11,.2)">03 Toolstack</a>
+  <a href="04-dw-theory.html" id="n4" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(167,139,250,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(139,92,246,.2)">04 Theory</a>
+  <a href="05-dw-architectures.html" id="n5" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(251,113,133,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(244,63,94,.2)">05 Architectures</a>
+  <a href="06-edw-datamart.html" id="n6" style="font-family:JetBrains Mono,monospace;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:rgba(251,146,60,.7);text-decoration:none;padding:5px 10px;border-radius:20px;border:1px solid rgba(251,146,60,.2)">06 EDW&rarr;Mart</a>
+</div>
+
+<div class="rel max-w-5xl mx-auto">
+
+<!-- HEADER -->
+<div class="text-center mb-12">
+  <div class="inline-flex items-center gap-2 border border-white/10 rounded-full px-4 py-1.5 mb-6">
+    <div class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></div>
+    <span class="mono text-white/40 text-[10px] tracking-widest">DATA WAREHOUSE ARCHITECTURES · DEEP GUIDE 2026</span>
+  </div>
+  <h1 class="serif text-[42px] text-white mb-4 leading-tight">
+    4 Architecture<br>
+    <span class="italic text-amber-400">เปรียบเทียบอย่างละเอียด</span>
+  </h1>
+  <p class="text-white/50 text-[14px] max-w-lg mx-auto leading-relaxed">
+    Inmon · Kimball · Data Vault · Medallion<br>
+    พร้อมตัวอย่างจริงจาก E-Commerce, ธนาคาร, และ Retail
+  </p>
+</div>
+
+<!-- NAV TABS -->
+<div class="flex gap-2 mb-10 flex-wrap justify-center">
+  <button class="nav-pill c-amber active" onclick="show('inmon',this)">1. Inmon EDW</button>
+  <button class="nav-pill c-teal" onclick="show('kimball',this)">2. Kimball Star</button>
+  <button class="nav-pill c-blue" onclick="show('vault',this)">3. Data Vault</button>
+  <button class="nav-pill c-rose" onclick="show('medallion',this)">4. Medallion</button>
+  <button class="nav-pill c-slate" onclick="show('compare',this)">5. เปรียบเทียบ</button>
+</div>
+
+<!-- ════════════════════════════════ INMON ════════════════════════════════ -->
+<div id="p-inmon" class="panel active">
+  <!-- Hero -->
+  <div class="zone-amber rounded-2xl p-6 mb-6">
+    <div class="flex items-start justify-between mb-4">
+      <div>
+        <span class="tag-sm bg-amber-900/60 text-amber-300 border border-amber-700/40 mb-3 inline-block">Top-Down Architecture</span>
+        <h2 class="text-[28px] font-semibold text-white mb-1">Inmon — Enterprise Data Warehouse</h2>
+        <p class="text-white/50 text-[13px]">Bill Inmon · 1990s · Normalized 3NF · Central EDW first · Derive Marts later</p>
+      </div>
+      <div class="text-right hidden sm:block">
+        <div class="text-[11px] text-white/30 mono mb-1">TIME TO VALUE</div>
+        <div class="text-[22px] font-semibold text-amber-400">1–3 ปี</div>
+        <div class="text-[11px] text-white/30">upfront investment</div>
+      </div>
+    </div>
+
+    <p class="text-white/60 text-[13px] leading-relaxed max-w-3xl">
+      ปรัชญา: สร้าง <strong class="text-white">Central EDW ที่ครบถ้วนก่อน</strong> — รวมข้อมูลจากทุก source เข้าที่เดียวใน Normalized 3NF
+      จากนั้นจึง derive Data Mart สำหรับแต่ละ department ทีหลัง ข้อมูลทุกชิ้นต้องผ่าน EDW กลางเสมอ
+      ไม่มีทางลัดสู่ Mart โดยตรงจาก source
+    </p>
+  </div>
+
+  <!-- 4 Properties -->
+  <div class="mb-6">
+    <div class="mono text-[9px] text-white/30 tracking-widest mb-3">4 คุณสมบัติหลักของ Inmon DW</div>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="card-dark p-4">
+        <div class="text-amber-400 font-semibold text-[13px] mb-2">Subject-oriented</div>
+        <div class="text-white/50 text-[12px] leading-relaxed">จัดตาม business subject (Customer, Order, Product) ไม่ใช่ตาม application หรือ department</div>
+      </div>
+      <div class="card-dark p-4">
+        <div class="text-amber-400 font-semibold text-[13px] mb-2">Integrated</div>
+        <div class="text-white/50 text-[12px] leading-relaxed">รวมข้อมูลจากทุก source ให้มีนิยามเดียวกัน — "customer" คือสิ่งเดียวกันทั่วองค์กร</div>
+      </div>
+      <div class="card-dark p-4">
+        <div class="text-amber-400 font-semibold text-[13px] mb-2">Time-variant</div>
+        <div class="text-white/50 text-[12px] leading-relaxed">เก็บ historical snapshot — สามารถดูข้อมูล ณ จุดเวลาใดก็ได้ในอดีต</div>
+      </div>
+      <div class="card-dark p-4">
+        <div class="text-amber-400 font-semibold text-[13px] mb-2">Non-volatile</div>
+        <div class="text-white/50 text-[12px] leading-relaxed">เมื่อข้อมูลเข้า EDW แล้วไม่ถูกลบหรือแก้ไขแบบ ad-hoc — เป็น read-optimized store</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Architecture flow -->
+  <div class="card-dark p-5 mb-6">
+    <div class="mono text-[9px] text-white/30 tracking-widest mb-4">Architecture Layers — Top-Down Flow</div>
+    <div class="flex flex-col items-center gap-0 max-w-sm mx-auto">
+      <div class="w-full text-center bg-white/5 border border-white/10 rounded-lg px-4 py-2.5">
+        <div class="text-[11px] text-white/50">Operational Sources</div>
+        <div class="text-[12px] font-medium text-white">ERP · CRM · POS · APIs</div>
+      </div>
+      <div class="arr-down"></div>
+      <div class="w-full text-center bg-amber-900/20 border border-amber-700/30 rounded-lg px-4 py-2.5">
+        <div class="text-[10px] text-amber-500 mono tracking-wider">STAGING AREA</div>
+        <div class="text-[12px] font-medium text-white">Validate · Clean · Transform</div>
+      </div>
+      <div class="arr-down"></div>
+      <div class="w-full text-center bg-amber-900/30 border border-amber-600/40 rounded-lg px-4 py-3">
+        <div class="text-[10px] text-amber-400 mono tracking-wider font-medium">CENTRAL EDW — 3NF</div>
+        <div class="text-[13px] font-semibold text-white">Single Source of Truth</div>
+        <div class="text-[11px] text-white/40 mt-0.5">Normalized · Integrated · Time-variant</div>
+      </div>
+      <div class="arr-down"></div>
+      <div class="grid grid-cols-3 gap-2 w-full">
+        <div class="text-center schema-dim px-2 py-2">
+          <div class="text-[10px] text-sky-400 mono">MART</div>
+          <div class="text-[11px] text-white font-medium">Finance</div>
+        </div>
+        <div class="text-center schema-dim px-2 py-2">
+          <div class="text-[10px] text-sky-400 mono">MART</div>
+          <div class="text-[11px] text-white font-medium">Sales</div>
+        </div>
+        <div class="text-center schema-dim px-2 py-2">
+          <div class="text-[10px] text-sky-400 mono">MART</div>
+          <div class="text-[11px] text-white font-medium">Risk</div>
+        </div>
+      </div>
+      <div class="arr-down"></div>
+      <div class="w-full text-center bg-white/5 border border-white/10 rounded-lg px-4 py-2">
+        <div class="text-[12px] text-white/60">BI / Reports / Analytics</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Real Example -->
+  <div class="ex-amber p-5 mb-6">
+    <div class="mono text-[9px] text-amber-400 tracking-widest mb-3">ตัวอย่างจริง — ธนาคาร SCB / KBank</div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div>
+        <div class="text-[12px] font-semibold text-white mb-3">Sources ที่ต้อง integrate</div>
+        <div class="row-item"><b>Core banking</b> — GL, FT transactions ทุก account</div>
+        <div class="row-item"><b>Internet banking</b> — web + mobile events</div>
+        <div class="row-item"><b>ATM / Branch</b> — cash transactions รายสาขา</div>
+        <div class="row-item"><b>Card system</b> — credit/debit card transactions</div>
+        <div class="row-item"><b>KYC / CRM</b> — customer profile, risk score</div>
+      </div>
+      <div>
+        <div class="text-[12px] font-semibold text-white mb-3">ทำไมต้องใช้ Inmon</div>
+        <div class="row-item"><b>Single customer ID</b> — ลูกค้าคนเดียวต้องมี account เดียวใน EDW แม้มีหลาย product</div>
+        <div class="row-item"><b>Regulatory:</b> BOT report ต้องมาจากแหล่งเดียว — ถ้าแต่ละ Mart ตัวเลขต่างกันคือ fail audit</div>
+        <div class="row-item"><b>Risk Mart:</b> Basel III capital calculation ต้องใช้ข้อมูล consolidated ครบ</div>
+        <div class="row-item"><b>Cross-sell:</b> เห็น customer 360° ข้ามทุก product — บัตรเครดิต, ประกัน, กองทุน</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pros Cons -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+    <div class="card-dark p-4">
+      <div class="mono text-[9px] text-emerald-400 tracking-widest mb-3">ข้อดี</div>
+      <span class="chip-pro">Single source of truth</span>
+      <span class="chip-pro">Cross-domain consistency</span>
+      <span class="chip-pro">Regulatory & compliance</span>
+      <span class="chip-pro">No data duplication</span>
+      <span class="chip-pro">Scalable long-term</span>
+      <span class="chip-pro">Strong governance</span>
+    </div>
+    <div class="card-dark p-4">
+      <div class="mono text-[9px] text-red-400 tracking-widest mb-3">ข้อเสีย</div>
+      <span class="chip-con">Design นาน 1–3 ปี</span>
+      <span class="chip-con">Time-to-insight ช้ามาก</span>
+      <span class="chip-con">ต้องการ DBA ผู้เชี่ยวชาญ</span>
+      <span class="chip-con">Complex JOIN ทุก query</span>
+      <span class="chip-con">ยืดหยุ่นน้อย ถ้า schema เปลี่ยน</span>
+      <span class="chip-con">upfront cost สูง</span>
+    </div>
+  </div>
+
+  <div class="card-darker p-4 flex items-start gap-3">
+    <div class="w-2 h-2 rounded-full bg-amber-400 mt-1.5 flex-shrink-0"></div>
+    <div class="text-[13px] text-white/60 leading-relaxed"><strong class="text-white">เหมาะกับ:</strong> ธนาคาร, ประกันภัย, โรงพยาบาล, หน่วยงานรัฐ — ที่ต้องการ regulatory compliance เข้ม, cross-department consistency สูง, และพร้อมลงทุน upfront สูง มี team ผู้เชี่ยวชาญ</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════ KIMBALL ════════════════════════════════ -->
+<div id="p-kimball" class="panel">
+  <div class="zone-teal rounded-2xl p-6 mb-6">
+    <div class="flex items-start justify-between mb-4">
+      <div>
+        <span class="tag-sm bg-teal-900/60 text-teal-300 border border-teal-700/40 mb-3 inline-block">Bottom-Up Architecture</span>
+        <h2 class="text-[28px] font-semibold text-white mb-1">Kimball — Dimensional Modeling</h2>
+        <p class="text-white/50 text-[13px]">Ralph Kimball · 1996 · Star Schema · Business-first · Fast Delivery</p>
+      </div>
+      <div class="text-right hidden sm:block">
+        <div class="text-[11px] text-white/30 mono mb-1">TIME TO VALUE</div>
+        <div class="text-[22px] font-semibold text-teal-400">1–3 เดือน</div>
+        <div class="text-[11px] text-white/30">per data mart</div>
+      </div>
+    </div>
+    <p class="text-white/60 text-[13px] leading-relaxed max-w-3xl">
+      ปรัชญา: สร้าง <strong class="text-white">Data Mart ก่อน</strong> ให้แต่ละ business unit ได้ใช้งานเร็ว ใช้ <strong class="text-white">Conformed Dimensions</strong> ที่ share กันเพื่อ integrate ทีหลัง
+      Schema เป็น Star หรือ Snowflake ที่ denormalize เพื่อให้ query ง่าย BI tools เข้าถึงได้โดยตรง
+    </p>
+  </div>
+
+  <!-- Star Schema Visual -->
+  <div class="card-dark p-6 mb-6">
+    <div class="mono text-[9px] text-white/30 tracking-widest mb-5">Star Schema — E-Commerce Order Mart</div>
+    <div class="flex flex-col items-center gap-3 max-w-lg mx-auto">
+      <!-- Top dim -->
+      <div class="schema-dim px-4 py-2.5 text-center min-w-[140px]">
+        <div class="mono text-[9px] text-sky-400">dim_date</div>
+        <div class="text-[12px] font-medium text-white">Date</div>
+        <div class="text-[10px] text-white/40">day · month · quarter · fiscal</div>
+      </div>
+      <!-- Middle row -->
+      <div class="flex items-center gap-4 w-full justify-center">
+        <div class="schema-dim px-4 py-2.5 text-center min-w-[120px]">
+          <div class="mono text-[9px] text-sky-400">dim_customer</div>
+          <div class="text-[12px] font-medium text-white">Customer</div>
+          <div class="text-[10px] text-white/40">tier · region · LTV</div>
+        </div>
+        <!-- Fact center -->
+        <div class="schema-fact px-5 py-4 text-center min-w-[150px]">
+          <div class="mono text-[9px] text-amber-400 font-medium">FACT TABLE</div>
+          <div class="text-[14px] font-semibold text-white mb-1">fct_orders</div>
+          <div class="text-[10px] text-white/50">grain: 1 order line item</div>
+          <div class="border-t border-white/10 mt-2 pt-2 text-[10px] text-white/40 space-y-0.5">
+            <div>gross_revenue</div>
+            <div>net_revenue</div>
+            <div>quantity</div>
+            <div>fulfillment_cost</div>
+            <div>net_margin</div>
+          </div>
+        </div>
+        <div class="schema-dim px-4 py-2.5 text-center min-w-[120px]">
+          <div class="mono text-[9px] text-sky-400">dim_product</div>
+          <div class="text-[12px] font-medium text-white">Product</div>
+          <div class="text-[10px] text-white/40">category · brand · cogs</div>
+        </div>
+      </div>
+      <!-- Bottom dims -->
+      <div class="flex gap-3">
+        <div class="schema-dim px-4 py-2.5 text-center">
+          <div class="mono text-[9px] text-sky-400">dim_channel</div>
+          <div class="text-[12px] font-medium text-white">Channel</div>
+          <div class="text-[10px] text-white/40">Shopee · Web · Line</div>
+        </div>
+        <div class="schema-dim px-4 py-2.5 text-center">
+          <div class="mono text-[9px] text-sky-400">dim_promotion</div>
+          <div class="text-[12px] font-medium text-white">Promotion</div>
+          <div class="text-[10px] text-white/40">code · discount type</div>
+        </div>
+      </div>
+      <div class="text-[11px] text-white/30 mt-1">→ BI query: JOIN fact × date × product × channel เท่านั้น</div>
+    </div>
+  </div>
+
+  <!-- Key concepts -->
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+    <div class="card-dark p-5">
+      <div class="text-[13px] font-semibold text-teal-400 mb-3">Fact Table — หลักการ</div>
+      <div class="row-item"><b>Grain:</b> กำหนดก่อน — "1 row = 1 order line item" ต้องชัดเจน</div>
+      <div class="row-item"><b>Additive measures:</b> quantity, revenue, cost — SUM ได้ทุก dimension</div>
+      <div class="row-item"><b>Foreign keys:</b> ทุก FK ต้องอ้างอิง Dimension table เท่านั้น</div>
+      <div class="row-item"><b>Surrogate key:</b> ใช้ hash SK ไม่ใช่ natural key ของ business</div>
+      <div class="row-item"><b>Materialized:</b> TABLE + incremental สำหรับ big fact</div>
+    </div>
+    <div class="card-dark p-5">
+      <div class="text-[13px] font-semibold text-teal-400 mb-3">Dimension Table — หลักการ</div>
+      <div class="row-item"><b>Denormalized:</b> ไม่ normalize เพื่อลด JOIN ใน BI</div>
+      <div class="row-item"><b>Conformed:</b> dim_customer ใช้ร่วมกันทุก Fact table ทั้งองค์กร</div>
+      <div class="row-item"><b>SCD Type 2:</b> track historical changes — valid_from, valid_to, is_current</div>
+      <div class="row-item"><b>dim_date:</b> สร้างล่วงหน้า 20 ปี ใส่ fiscal_year, is_holiday</div>
+      <div class="row-item"><b>Junk dim:</b> รวม low-cardinality flags เข้า table เดียว</div>
+    </div>
+  </div>
+
+  <!-- dbt code example -->
+  <div class="card-dark p-5 mb-6">
+    <div class="mono text-[9px] text-white/30 tracking-widest mb-3">dbt model ตัวอย่าง — fct_orders (incremental)</div>
+    <div class="code">
+<span class="cm">-- models/marts/finance/fct_orders.sql</span>
+{{ config(
+    <span class="col">materialized</span>=<span class="str">'incremental'</span>,
+    <span class="col">unique_key</span>=<span class="str">'order_item_sk'</span>,
+    <span class="col">incremental_strategy</span>=<span class="str">'merge'</span>,
+    <span class="col">partition_by</span>={<span class="str">'field'</span>: <span class="str">'order_date'</span>, <span class="str">'granularity'</span>: <span class="str">'day'</span>}
+) }}
+
+<span class="kw">SELECT</span>
+  {{ dbt_utils.generate_surrogate_key([<span class="str">'order_id'</span>, <span class="str">'item_id'</span>]) }} <span class="kw">AS</span> <span class="col">order_item_sk</span>,
+  o.<span class="col">order_id</span>, o.<span class="col">order_date</span>,
+  <span class="cm">-- Foreign keys → Dimensions</span>
+  c.<span class="col">customer_sk</span>, p.<span class="col">product_sk</span>, d.<span class="col">date_sk</span>,
+  <span class="cm">-- Additive measures</span>
+  i.<span class="col">quantity</span>, i.<span class="col">unit_price</span>,
+  i.<span class="col">gross_revenue</span>, i.<span class="col">discount_amount</span>, i.<span class="col">net_revenue</span>,
+  p.<span class="col">cogs</span> * i.<span class="col">quantity</span> <span class="kw">AS</span> <span class="col">total_cogs</span>,
+  i.<span class="col">net_revenue</span> - (p.<span class="col">cogs</span> * i.<span class="col">quantity</span>) <span class="kw">AS</span> <span class="col">gross_margin</span>
+<span class="kw">FROM</span> {{ ref(<span class="str">'int_order_items_enriched'</span>) }} i
+{% if is_incremental() %}
+  <span class="kw">WHERE</span> <span class="col">order_date</span> >= DATE_SUB(CURRENT_DATE(), 3)
+{% endif %}
+    </div>
+  </div>
+
+  <!-- Real Example -->
+  <div class="ex-teal p-5 mb-6">
+    <div class="mono text-[9px] text-teal-400 tracking-widest mb-3">ตัวอย่างจริง — Lazada Thailand E-Commerce</div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div>
+        <div class="text-[12px] font-semibold text-white mb-2">Fact + Dimension ที่สร้าง</div>
+        <div class="row-item"><b>fct_orders:</b> grain = 1 order item, เก็บ GMV, commission, fulfillment cost</div>
+        <div class="row-item"><b>fct_seller_performance:</b> grain = seller × day, cancellation rate, rating</div>
+        <div class="row-item"><b>dim_customer:</b> conformed — ใช้ร่วมกับ fct_marketing และ fct_returns</div>
+        <div class="row-item"><b>dim_product:</b> conformed — category hierarchy 3 levels</div>
+      </div>
+      <div>
+        <div class="text-[12px] font-semibold text-white mb-2">BI query ที่ตอบได้ทันที</div>
+        <div class="row-item"><b>GMV รายหมวด</b> เดือนนี้ เทียบปีก่อน แยก channel — JOIN 4 tables</div>
+        <div class="row-item"><b>Top seller</b> by margin จริง (หลังหักค่า fulfillment) รายสัปดาห์</div>
+        <div class="row-item"><b>Customer cohort</b> analysis by first-purchase month</div>
+        <div class="row-item"><b>Timeline:</b> Sales Mart ใช้งานได้ใน 4–8 สัปดาห์</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+    <div class="card-dark p-4">
+      <div class="mono text-[9px] text-emerald-400 tracking-widest mb-3">ข้อดี</div>
+      <span class="chip-pro">เร็ว time-to-insight</span>
+      <span class="chip-pro">Business user friendly</span>
+      <span class="chip-pro">BI tools native support</span>
+      <span class="chip-pro">Iterative delivery</span>
+      <span class="chip-pro">dbt standard pattern</span>
+    </div>
+    <div class="card-dark p-4">
+      <div class="mono text-[9px] text-red-400 tracking-widest mb-3">ข้อเสีย</div>
+      <span class="chip-con">Data redundancy สูง</span>
+      <span class="chip-con">Schema เปลี่ยนยาก</span>
+      <span class="chip-con">Silo risk ถ้าไม่ conform dims</span>
+      <span class="chip-con">Real-time / streaming ยาก</span>
+    </div>
+  </div>
+
+  <div class="card-darker p-4 flex items-start gap-3">
+    <div class="w-2 h-2 rounded-full bg-teal-400 mt-1.5 flex-shrink-0"></div>
+    <div class="text-[13px] text-white/60 leading-relaxed"><strong class="text-white">เหมาะกับ:</strong> E-Commerce, Retail, FMCG, Startup — team 3–20 คน ที่ต้องการ self-service BI เร็ว, schema ค่อนข้าง stable, business user ต้องการดึงรายงานเองได้</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════ DATA VAULT ════════════════════════════════ -->
+<div id="p-vault" class="panel">
+  <div class="zone-blue rounded-2xl p-6 mb-6">
+    <div class="flex items-start justify-between mb-4">
+      <div>
+        <span class="tag-sm bg-blue-900/60 text-blue-300 border border-blue-700/40 mb-3 inline-block">Hybrid Architecture</span>
+        <h2 class="text-[28px] font-semibold text-white mb-1">Data Vault 2.0 — Auditability First</h2>
+        <p class="text-white/50 text-[13px]">Dan Linstedt · 2000s · Insert-only · Full history · Hub + Link + Satellite</p>
+      </div>
+      <div class="text-right hidden sm:block">
+        <div class="text-[11px] text-white/30 mono mb-1">AUDIT CAPABILITY</div>
+        <div class="text-[22px] font-semibold text-blue-400">100%</div>
+        <div class="text-[11px] text-white/30">full history</div>
+      </div>
+    </div>
+    <p class="text-white/60 text-[13px] leading-relaxed max-w-3xl">
+      ปรัชญา: <strong class="text-white">เก็บทุกอย่าง ไม่ลบ ไม่แก้</strong> — ทุก change มี timestamp, ทุก record รู้ว่ามาจาก source ไหน
+      ออกแบบมาเพื่อ enterprise ที่ต้องการ regulatory audit, schema เปลี่ยนบ่อย, และ multi-source integration ที่ซับซ้อน
+    </p>
+  </div>
+
+  <!-- 3 Building Blocks -->
+  <div class="mb-6">
+    <div class="mono text-[9px] text-white/30 tracking-widest mb-4">3 Building Blocks — แต่ละตัวมีหน้าที่ชัดเจน</div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <!-- HUB -->
+      <div class="schema-hub rounded-xl p-5">
+        <div class="text-[16px] font-semibold text-emerald-400 mb-1">HUB</div>
+        <div class="text-[11px] text-white/50 mb-3">Business Keys เท่านั้น — ไม่มี descriptive data</div>
+        <div class="code text-[10px] mb-3">hub_customer
+  customer_sk   (hash PK)
+  customer_id   (business key)
+  load_date
+  record_source</div>
+        <div class="row-item text-[11px]">hub_order: order_id</div>
+        <div class="row-item text-[11px]">hub_product: sku_id</div>
+        <div class="row-item text-[11px]">hub_agent: agent_code</div>
+        <div class="text-[10px] text-white/30 mt-2">ไม่มีชื่อ ไม่มีราคา ไม่มีอะไรนอกจาก key</div>
+      </div>
+      <!-- LINK -->
+      <div class="schema-lnk rounded-xl p-5">
+        <div class="text-[16px] font-semibold text-indigo-400 mb-1">LINK</div>
+        <div class="text-[11px] text-white/50 mb-3">Relationships ระหว่าง Hub — ไม่มี descriptive data</div>
+        <div class="code text-[10px] mb-3">lnk_order_customer
+  link_sk        (hash PK)
+  order_sk       (FK → hub)
+  customer_sk    (FK → hub)
+  load_date
+  record_source</div>
+        <div class="row-item text-[11px]">lnk_order_product: order ↔ product</div>
+        <div class="row-item text-[11px]">lnk_claim_policy: claim ↔ policy</div>
+        <div class="row-item text-[11px]">lnk_payment_claim: payment ↔ claim</div>
+        <div class="text-[10px] text-white/30 mt-2">tracking ว่า entity ไหน relate กัน ณ เวลาไหน</div>
+      </div>
+      <!-- SATELLITE -->
+      <div class="schema-sat rounded-xl p-5">
+        <div class="text-[16px] font-semibold text-orange-400 mb-1">SATELLITE</div>
+        <div class="text-[11px] text-white/50 mb-3">Attributes + History — เก็บทุก change เป็น new row</div>
+        <div class="code text-[10px] mb-3">sat_customer_details
+  customer_sk    (FK → hub)
+  load_date      (PK part)
+  load_end_date
+  name, email, tier
+  record_source
+  hash_diff</div>
+        <div class="row-item text-[11px]">sat_order_status: track ทุก status change</div>
+        <div class="row-item text-[11px]">sat_product_pricing: price history</div>
+        <div class="text-[10px] text-white/30 mt-2">ทุก update = insert row ใหม่ ไม่แก้ row เดิม</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 Principles -->
+  <div class="card-dark p-5 mb-6">
+    <div class="mono text-[9px] text-white/30 tracking-widest mb-4">หลักการสำคัญ 4 ข้อ</div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="card-darker p-4">
+        <div class="text-[13px] font-semibold text-blue-400 mb-2">Insert-only — ไม่ UPDATE ไม่ DELETE</div>
+        <div class="text-[12px] text-white/50 leading-relaxed">ทุก change สร้าง row ใหม่ใน Satellite — ทำให้ย้อนดู state ของ entity ณ เวลาใดก็ได้ in the past</div>
+      </div>
+      <div class="card-darker p-4">
+        <div class="text-[13px] font-semibold text-blue-400 mb-2">Full audit trail ทุก record</div>
+        <div class="text-[12px] text-white/50 leading-relaxed">load_date + record_source ทุก row — รู้ว่าข้อมูลมาจาก Shopee หรือ Lazada เมื่อไหร่ และมาแทนที่ข้อมูลจากอะไร</div>
+      </div>
+      <div class="card-darker p-4">
+        <div class="text-[13px] font-semibold text-blue-400 mb-2">Parallel loading — ไม่มี dependency</div>
+        <div class="text-[12px] text-white/50 leading-relaxed">Hub, Link, Satellite โหลดพร้อมกันได้ — ไม่ต้องรอ Hub เสร็จก่อน Satellite ถึง load ได้ — throughput สูง</div>
+      </div>
+      <div class="card-darker p-4">
+        <div class="text-[13px] font-semibold text-blue-400 mb-2">Business Vault → Mart layer</div>
+        <div class="text-[12px] text-white/50 leading-relaxed">Raw Vault → Business Vault (apply business rules) → Information Mart (Kimball star schema) — business users ไม่ query Raw Vault โดยตรง</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Real Example -->
+  <div class="ex-blue p-5 mb-6">
+    <div class="mono text-[9px] text-blue-400 tracking-widest mb-3">ตัวอย่างจริง — ระบบประกันภัย (Insurance TH)</div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div>
+        <div class="text-[12px] font-semibold text-white mb-2">Raw Vault structure</div>
+        <div class="row-item"><b>Hub:</b> hub_policy, hub_customer, hub_claim, hub_agent, hub_vehicle</div>
+        <div class="row-item"><b>Link:</b> lnk_policy_customer, lnk_claim_policy, lnk_payment_claim, lnk_agent_policy</div>
+        <div class="row-item"><b>Sat:</b> sat_policy_coverage (track ทุก endorsement), sat_claim_status, sat_customer_profile</div>
+      </div>
+      <div>
+        <div class="text-[12px] font-semibold text-white mb-2">ทำไมต้องใช้ Data Vault</div>
+        <div class="row-item"><b>OIC audit:</b> ต้อง prove premium calculation ถูกต้อง ณ วันทำสัญญา แม้ rate เปลี่ยนไปแล้ว</div>
+        <div class="row-item"><b>PDPA:</b> soft-delete ข้อมูลลูกค้าใน satellite เท่านั้น — hub/link ยังอยู่</div>
+        <div class="row-item"><b>Restatement:</b> source data ผิด reprocess ใหม่ได้ เพราะ raw data ยังอยู่ครบ</div>
+        <div class="row-item"><b>Schema evolve:</b> เพิ่ม attribute ใหม่ → สร้าง Satellite ใหม่ ไม่ต้องแตะ table เดิม</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+    <div class="card-dark p-4">
+      <div class="mono text-[9px] text-emerald-400 tracking-widest mb-3">ข้อดี</div>
+      <span class="chip-pro">Full audit trail ทุก change</span>
+      <span class="chip-pro">Schema เปลี่ยนได้ง่าย</span>
+      <span class="chip-pro">Parallel load — เร็ว</span>
+      <span class="chip-pro">Multi-source integration</span>
+      <span class="chip-pro">GDPR / PDPA friendly</span>
+    </div>
+    <div class="card-dark p-4">
+      <div class="mono text-[9px] text-red-400 tracking-widest mb-3">ข้อเสีย</div>
+      <span class="chip-con">Complex joins มากมาย</span>
+      <span class="chip-con">ต้องการ specialist</span>
+      <span class="chip-con">ไม่ user-ready โดยตรง</span>
+      <span class="chip-con">ต้องสร้าง Mart เพิ่ม</span>
+      <span class="chip-con">ค่า implement สูง</span>
+    </div>
+  </div>
+
+  <div class="card-darker p-4 flex items-start gap-3">
+    <div class="w-2 h-2 rounded-full bg-blue-400 mt-1.5 flex-shrink-0"></div>
+    <div class="text-[13px] text-white/60 leading-relaxed"><strong class="text-white">เหมาะกับ:</strong> ธนาคาร, ประกัน, Healthcare, Telecom — ที่ต้องการ full audit history, schema เปลี่ยนบ่อย, multi-source integration ซับซ้อน และมีทีม specialist พอ</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════ MEDALLION ════════════════════════════════ -->
+<div id="p-medallion" class="panel">
+  <div class="zone-rose rounded-2xl p-6 mb-6">
+    <div class="flex items-start justify-between mb-4">
+      <div>
+        <span class="tag-sm bg-rose-900/60 text-rose-300 border border-rose-700/40 mb-3 inline-block">Modern Lakehouse Pattern · 2026</span>
+        <h2 class="text-[28px] font-semibold text-white mb-1">Medallion — Bronze · Silver · Gold</h2>
+        <p class="text-white/50 text-[13px]">Databricks · 2020s · Progressive refinement · BI + ML unified · AI-ready</p>
+      </div>
+      <div class="text-right hidden sm:block">
+        <div class="text-[11px] text-white/30 mono mb-1">ML SUPPORT</div>
+        <div class="text-[22px] font-semibold text-rose-400">Native</div>
+        <div class="text-[11px] text-white/30">same platform</div>
+      </div>
+    </div>
+    <p class="text-white/60 text-[13px] leading-relaxed max-w-3xl">
+      ปรัชญา: แทนที่จะมี schema เดียว ใช้ <strong class="text-white">3 quality zones</strong> ที่ข้อมูล progressively ดีขึ้นเรื่อยๆ — Bronze (raw), Silver (clean), Gold (business-ready)
+      เหมาะกับทั้ง BI Analytics และ ML บน Lakehouse platform เดียวกัน
+    </p>
+  </div>
+
+  <!-- 3 Zones Detail -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+    <div class="schema-bro rounded-xl p-5">
+      <div class="text-[18px] font-semibold text-red-400 mb-1">Bronze</div>
+      <div class="tag-sm bg-red-900/50 text-red-300 border border-red-700/30 mb-3 inline-block">Raw — ไม่แตะ ไม่ลบ</div>
+      <div class="space-y-2 mb-4">
+        <div class="row-item text-[11px]"><b>Landing zone</b> สำหรับทุก source</div>
+        <div class="row-item text-[11px]">Schema-on-read หรือ inferred schema</div>
+        <div class="row-item text-[11px]">เก็บ as-is จาก Kafka, API, CDC, file</div>
+        <div class="row-item text-[11px]">Format: Parquet / Delta Lake raw</div>
+        <div class="row-item text-[11px]">Reprocess ได้เสมอจาก layer นี้</div>
+      </div>
+      <div class="card-darker p-3">
+        <div class="mono text-[9px] text-white/30 mb-2">Materialization</div>
+        <div class="text-[11px] text-white/60">TABLE (append-only)<br>ไม่มี UPDATE ไม่มี DELETE</div>
+      </div>
+    </div>
+    <div class="schema-sil rounded-xl p-5">
+      <div class="text-[18px] font-semibold text-slate-300 mb-1">Silver</div>
+      <div class="tag-sm bg-slate-700/50 text-slate-300 border border-slate-600/30 mb-3 inline-block">Cleaned — schema enforced</div>
+      <div class="space-y-2 mb-4">
+        <div class="row-item text-[11px]"><b>Schema enforced</b> — types cast, renamed</div>
+        <div class="row-item text-[11px]">Deduplicated, nulls handled</div>
+        <div class="row-item text-[11px]">Business rules applied (margin calc)</div>
+        <div class="row-item text-[11px]">Join ข้าม source ได้แล้ว</div>
+        <div class="row-item text-[11px]">Equivalent: Staging + Intermediate dbt</div>
+      </div>
+      <div class="card-darker p-3">
+        <div class="mono text-[9px] text-white/30 mb-2">Materialization</div>
+        <div class="text-[11px] text-white/60">TABLE (incremental merge)<br>MERGE on unique key</div>
+      </div>
+    </div>
+    <div class="schema-gld rounded-xl p-5">
+      <div class="text-[18px] font-semibold text-green-400 mb-1">Gold</div>
+      <div class="tag-sm bg-green-900/50 text-green-300 border border-green-700/30 mb-3 inline-block">Business-ready — serve layer</div>
+      <div class="space-y-2 mb-4">
+        <div class="row-item text-[11px]"><b>Star Schema</b> หรือ wide denormalized table</div>
+        <div class="row-item text-[11px]">Pre-aggregated metrics สำหรับ dashboard</div>
+        <div class="row-item text-[11px]">Feature store สำหรับ ML models</div>
+        <div class="row-item text-[11px]">Embedding สำหรับ RAG chatbot</div>
+        <div class="row-item text-[11px]">Equivalent: Mart layer dbt</div>
+      </div>
+      <div class="card-darker p-3">
+        <div class="mono text-[9px] text-white/30 mb-2">Materialization</div>
+        <div class="text-[11px] text-white/60">TABLE + Materialized View<br>สำหรับ aggregation ที่ query บ่อย</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Naming equivalence -->
+  <div class="card-dark p-4 mb-6">
+    <div class="mono text-[9px] text-white/30 tracking-widest mb-3">Medallion = ชื่อเรียกต่างกัน แต่ concept เดียวกัน</div>
+    <div class="flex flex-wrap gap-3 items-center">
+      <div class="card-darker px-4 py-2.5 text-center">
+        <div class="text-[11px] font-semibold text-white">Bronze → Silver → Gold</div>
+        <div class="text-[10px] text-white/40">Databricks / Medallion</div>
+      </div>
+      <div class="text-white/20 text-xl">=</div>
+      <div class="card-darker px-4 py-2.5 text-center">
+        <div class="text-[11px] font-semibold text-white">Raw → Curated → Serving</div>
+        <div class="text-[10px] text-white/40">Generic Lakehouse</div>
+      </div>
+      <div class="text-white/20 text-xl">=</div>
+      <div class="card-darker px-4 py-2.5 text-center">
+        <div class="text-[11px] font-semibold text-white">Staging → Intermediate → Mart</div>
+        <div class="text-[10px] text-white/40">dbt layers</div>
+      </div>
+      <div class="text-white/20 text-xl">=</div>
+      <div class="card-darker px-4 py-2.5 text-center">
+        <div class="text-[11px] font-semibold text-white">Landing → Foundation → Access</div>
+        <div class="text-[10px] text-white/40">Microsoft Fabric</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Real Example -->
+  <div class="ex-rose p-5 mb-6">
+    <div class="mono text-[9px] text-rose-400 tracking-widest mb-3">ตัวอย่างจริง — Central Retail (Big C / Tops / Power Buy)</div>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div>
+        <div class="text-[12px] font-semibold text-red-400 mb-2">Bronze — Raw data</div>
+        <div class="row-item text-[11px]"><b>POS events</b> จาก 1,000+ สาขา Kafka streaming ≤100ms</div>
+        <div class="row-item text-[11px]"><b>Online orders</b> Central App, Shopee, Lazada raw JSON</div>
+        <div class="row-item text-[11px]"><b>Inventory CDC</b> จาก WMS ทุก stock movement</div>
+        <div class="row-item text-[11px]"><b>The1 loyalty</b> member transaction events</div>
+      </div>
+      <div>
+        <div class="text-[12px] font-semibold text-slate-300 mb-2">Silver — Cleaned</div>
+        <div class="row-item text-[11px]"><b>orders_unified:</b> รวม POS + online schema เดียว</div>
+        <div class="row-item text-[11px]"><b>customers_resolved:</b> deduplicate ข้าม channel ด้วย The1 ID</div>
+        <div class="row-item text-[11px]"><b>products_master:</b> standardize barcode, category hierarchy</div>
+        <div class="row-item text-[11px]"><b>inventory_current:</b> real-time stock per SKU per store</div>
+      </div>
+      <div>
+        <div class="text-[12px] font-semibold text-green-400 mb-2">Gold — Business ready</div>
+        <div class="row-item text-[11px]"><b>daily_sales_by_store:</b> BI dashboard CEO ดูได้ real-time</div>
+        <div class="row-item text-[11px]"><b>customer_360:</b> LTV, RFM, tier, churn score</div>
+        <div class="row-item text-[11px]"><b>demand_features:</b> Feature store สำหรับ demand forecast ML</div>
+        <div class="row-item text-[11px]"><b>rec_embeddings:</b> product embedding สำหรับ RAG recommendation</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+    <div class="card-dark p-4">
+      <div class="mono text-[9px] text-emerald-400 tracking-widest mb-3">ข้อดี</div>
+      <span class="chip-pro">BI + ML บน platform เดียว</span>
+      <span class="chip-pro">Cost-efficient (object storage)</span>
+      <span class="chip-pro">Reprocess ได้จาก Bronze</span>
+      <span class="chip-pro">Schema evolution ง่าย</span>
+      <span class="chip-pro">AI-ready by design</span>
+      <span class="chip-pro">Open format — no vendor lock</span>
+    </div>
+    <div class="card-dark p-4">
+      <div class="mono text-[9px] text-red-400 tracking-widest mb-3">ข้อเสีย</div>
+      <span class="chip-con">ต้องการ Spark / Databricks expertise</span>
+      <span class="chip-con">Governance ซับซ้อน</span>
+      <span class="chip-con">Small query ช้ากว่า pure DW</span>
+      <span class="chip-con">Compaction overhead</span>
+    </div>
+  </div>
+
+  <div class="card-darker p-4 flex items-start gap-3">
+    <div class="w-2 h-2 rounded-full bg-rose-400 mt-1.5 flex-shrink-0"></div>
+    <div class="text-[13px] text-white/60 leading-relaxed"><strong class="text-white">เหมาะกับ:</strong> Modern data teams ที่ต้องการ BI + ML บน platform เดียว, ข้อมูลจากหลาย source ทั้ง structured และ unstructured, และต้องการ reprocess ได้เสมอ — ใช้ Databricks, Snowflake, BigQuery</div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════ COMPARE ════════════════════════════════ -->
+<div id="p-compare" class="panel">
+  <div class="card-dark rounded-2xl p-6 mb-6">
+    <h2 class="text-[22px] font-semibold text-white mb-2">เปรียบเทียบ 4 Architecture</h2>
+    <p class="text-white/40 text-[13px] mb-6">Quick reference สำหรับตัดสินใจเลือก architecture ที่เหมาะกับ context</p>
+
+    <div class="overflow-x-auto">
+      <table class="ctable">
+        <thead>
+          <tr>
+            <th>เกณฑ์</th>
+            <th class="text-amber-400">Inmon EDW</th>
+            <th class="text-teal-400">Kimball Star</th>
+            <th class="text-blue-400">Data Vault</th>
+            <th class="text-rose-400">Medallion</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>แนวคิดหลัก</td><td>EDW กลาง → Mart</td><td>Mart → integrate ด้วย conformed dims</td><td>Hub+Link+Sat → Business Vault → Mart</td><td>Bronze → Silver → Gold zones</td></tr>
+          <tr><td>Schema type</td><td>Normalized 3NF</td><td>Star / Snowflake (denormalized)</td><td>Hub, Link, Satellite</td><td>Flexible / Open table format</td></tr>
+          <tr><td>Direction</td><td>Top-down ↑</td><td>Bottom-up ↓</td><td>Hybrid ↕</td><td>Progressive refinement →</td></tr>
+          <tr><td>Time to value</td><td>1–3 ปี</td><td>1–3 เดือน/mart</td><td>6–18 เดือน</td><td>2–6 เดือน</td></tr>
+          <tr><td>Audit / History</td><td>Time-variant snapshots</td><td>SCD Type 2 ใน Dim</td><td>Full insert-only history</td><td>Bronze layer = raw archive</td></tr>
+          <tr><td>ML / AI support</td><td>ยาก — structured only</td><td>กลาง — ต้องการ feature store แยก</td><td>กลาง — ต้อง derive</td><td>ดีมาก — native support</td></tr>
+          <tr><td>Schema flexibility</td><td>ต่ำ — normalized เปลี่ยนยาก</td><td>กลาง — เปลี่ยนบ่อยยาก</td><td>สูง — satellite เพิ่มได้เสมอ</td><td>สูง — schema evolution ง่าย</td></tr>
+          <tr><td>Streaming</td><td>ยาก — batch-oriented</td><td>ยาก</td><td>รองรับได้ด้วย micro-batch</td><td>Native — Bronze รับ stream ได้</td></tr>
+          <tr><td>Team size</td><td>Large 20+ DBA</td><td>Small–Medium 3–15</td><td>Large 15–50+</td><td>Medium–Large 10–30+</td></tr>
+          <tr><td>Upfront cost</td><td>สูงมาก</td><td>ต่ำ–กลาง</td><td>สูง</td><td>กลาง</td></tr>
+          <tr><td>เหมาะกับ</td><td>ธนาคาร, รัฐ, ประกัน</td><td>Retail, E-commerce, FMCG</td><td>ประกัน, Healthcare, Telecom</td><td>Modern tech, Retail ขนาดใหญ่</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Decision guide -->
+  <div class="mb-6">
+    <div class="mono text-[9px] text-white/30 tracking-widest mb-4">Decision Guide — เลือกตาม context</div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <div class="card-darker p-4 border-l-2 border-amber-500">
+        <div class="text-[12px] font-semibold text-amber-400 mb-2">เลือก Inmon เมื่อ...</div>
+        <div class="row-item text-[12px]">ต้องการ single customer ID ทั่วทั้งองค์กร</div>
+        <div class="row-item text-[12px]">มี regulatory compliance เข้ม (BOT, OIC, PDPA)</div>
+        <div class="row-item text-[12px]">หลาย department ต้องใช้ตัวเลขเดียวกัน</div>
+        <div class="row-item text-[12px]">พร้อมลงทุน 2–4 ปีก่อนเห็น ROI</div>
+      </div>
+      <div class="card-darker p-4 border-l-2 border-teal-500">
+        <div class="text-[12px] font-semibold text-teal-400 mb-2">เลือก Kimball เมื่อ...</div>
+        <div class="row-item text-[12px]">ต้องการ BI dashboard ใน 1–3 เดือน</div>
+        <div class="row-item text-[12px]">Business user ต้องการ self-service analytics</div>
+        <div class="row-item text-[12px]">Team เล็ก 3–15 คน ไม่มี DBA specialist</div>
+        <div class="row-item text-[12px]">Schema ค่อนข้าง stable ไม่เปลี่ยนบ่อย</div>
+      </div>
+      <div class="card-darker p-4 border-l-2 border-blue-500">
+        <div class="text-[12px] font-semibold text-blue-400 mb-2">เลือก Data Vault เมื่อ...</div>
+        <div class="row-item text-[12px]">ต้องการ audit trail ทุก data change ย้อนหลัง</div>
+        <div class="row-item text-[12px]">Schema เปลี่ยนบ่อย ต้องการ agility</div>
+        <div class="row-item text-[12px]">หลาย source มา integrate ที่ซับซ้อน</div>
+        <div class="row-item text-[12px]">มีทีม Data Vault specialist อยู่แล้ว</div>
+      </div>
+      <div class="card-darker p-4 border-l-2 border-rose-500">
+        <div class="text-[12px] font-semibold text-rose-400 mb-2">เลือก Medallion เมื่อ...</div>
+        <div class="row-item text-[12px]">ต้องการ BI + ML บน platform เดียวกัน</div>
+        <div class="row-item text-[12px]">ข้อมูลจากหลาย source ทั้ง structured + unstructured</div>
+        <div class="row-item text-[12px]">ต้องการ reprocess ข้อมูลย้อนหลังได้</div>
+        <div class="row-item text-[12px]">กำลัง build AI/GenAI features บน data</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-dark p-5">
+    <div class="mono text-[9px] text-white/30 tracking-widest mb-3">Hybrid Pattern — ที่ใช้กันจริงในปี 2026</div>
+    <p class="text-[13px] text-white/50 leading-relaxed mb-3">องค์กรส่วนใหญ่ไม่ได้ใช้แค่ architecture เดียว — มักผสมกัน:</p>
+    <div class="space-y-2">
+      <div class="card-darker p-3 flex items-start gap-3">
+        <div class="w-1.5 h-1.5 rounded-full bg-amber-400 mt-1.5 flex-shrink-0"></div>
+        <div class="text-[12px] text-white/60"><strong class="text-white">ธนาคารใหญ่:</strong> Inmon EDW core + Data Vault ที่ raw layer + Kimball Star Marts สำหรับ BI + Medallion Gold สำหรับ ML</div>
+      </div>
+      <div class="card-darker p-3 flex items-start gap-3">
+        <div class="w-1.5 h-1.5 rounded-full bg-teal-400 mt-1.5 flex-shrink-0"></div>
+        <div class="text-[12px] text-white/60"><strong class="text-white">E-Commerce platform:</strong> Medallion Bronze/Silver + Kimball Star ที่ Gold layer + dbt orchestrate ทั้งหมด</div>
+      </div>
+      <div class="card-darker p-3 flex items-start gap-3">
+        <div class="w-1.5 h-1.5 rounded-full bg-rose-400 mt-1.5 flex-shrink-0"></div>
+        <div class="text-[12px] text-white/60"><strong class="text-white">Modern startup:</strong> เริ่ม Kimball + dbt + BigQuery ก่อน แล้วเพิ่ม Bronze layer (S3/Delta) เมื่อ ML team เติบโต</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Footer -->
+<div class="text-center mt-14">
+  <div class="inline-flex items-center gap-3 border border-white/10 rounded-full px-5 py-2">
+    <span class="mono text-white/30 text-[10px]">ไม่มี "best" architecture</span>
+    <span class="text-white/15">·</span>
+    <span class="mono text-white/50 text-[10px] font-medium">มีแค่ "right fit" สำหรับ context ของคุณ</span>
+  </div>
+  <div class="mt-3 mono text-white/15 text-[9px] tracking-widest">TH8 DECISION INTELLIGENCE · DATA WAREHOUSE ARCHITECTURES 2026</div>
+</div>
+
+</div><!-- end max-w -->
+
+<script>
+function show(id, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-pill').forEach(b => b.classList.remove('active'));
+  document.getElementById('p-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+</script>
+</body>
+</html>
